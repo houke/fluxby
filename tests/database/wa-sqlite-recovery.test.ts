@@ -13,6 +13,10 @@ vi.mock('@journeyapps/wa-sqlite/src/examples/OPFSAnyContextVFS.js', () => ({
   },
 }));
 
+vi.mock('@journeyapps/wa-sqlite/src/examples/IDBBatchAtomicVFS.js', () => ({
+  IDBBatchAtomicVFS: { create: async (name: string) => ({ name }) },
+}));
+
 const options = {
   autoMigrate: false,
   adapter: {
@@ -59,6 +63,30 @@ afterEach(async () => {
 });
 
 describe('WASM connection retirement and rollback recovery', () => {
+  it('keeps stored data when an IndexedDB database cannot be opened', async () => {
+    const reload = vi.fn();
+    const deleteDatabase = vi.fn(() => {
+      const request: { onsuccess?: () => void } = {};
+      queueMicrotask(() => request.onsuccess?.());
+      return request;
+    });
+    vi.stubGlobal('window', { location: { hostname: 'localhost', reload } });
+    vi.stubGlobal('navigator', {});
+    vi.stubGlobal('indexedDB', {
+      databases: async () => [{ name: 'idb-fluxby' }],
+      deleteDatabase,
+    });
+    vi.mocked(runtime.api.open_v2 as () => Promise<number>).mockRejectedValue(
+      new Error('sqlite3_open_v2')
+    );
+
+    await expect(Database.getSingleton(options)).rejects.toThrow(
+      'sqlite3_open_v2'
+    );
+    expect(deleteDatabase).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it('keeps cached wrapper close local while remaining wrappers share the active queue', async () => {
     const db = await Database.getSingleton(options);
     const gate = deferred();

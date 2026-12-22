@@ -332,63 +332,9 @@ export class Database implements DatabaseConnection, AsyncDatabaseConnection {
       } catch (err) {
         wasmLog('Initialization failed:', err);
 
-        // If we get "file is not a database" or "sqlite3_open_v2" error, try to recover by clearing IndexedDB
-        const errorMessage = err instanceof Error ? err.message : String(err);
-        // Capture OPFS state before clearing cachedVfsName below.
-        // For OPFS environments, clearing IDB is a no-op (data lives in the OPFS file)
-        // and reloading just recreates the loop indefinitely. Let the error propagate
-        // so DatabaseContext can show an error screen instead.
-        const wasUsingOPFS = cachedVfsName?.startsWith('opfs-') ?? false;
-        if (
-          !wasUsingOPFS &&
-          (errorMessage.includes('file is not a database') ||
-            errorMessage.includes('sqlite3_open_v2')) &&
-          typeof indexedDB !== 'undefined'
-        ) {
-          wasmLog(
-            'Attempting recovery by clearing corrupted IndexedDB data...'
-          );
-          try {
-            // Clear all IndexedDB databases that might contain corrupted data
-            const databases = await indexedDB.databases();
-            for (const dbInfo of databases) {
-              const name = dbInfo.name;
-              if (
-                name &&
-                (name.includes('idb-fluxby') || name.includes('fluxby'))
-              ) {
-                wasmLog('Deleting IndexedDB:', name);
-                await new Promise<void>((resolve, reject) => {
-                  const req = indexedDB.deleteDatabase(name);
-                  req.onsuccess = () => resolve();
-                  req.onerror = () => reject(req.error);
-                  req.onblocked = () => {
-                    wasmLog('IndexedDB deletion blocked:', name);
-                    resolve(); // Continue anyway
-                  };
-                });
-              }
-            }
-
-            // Reset module state for clean retry
-            cachedModule = null;
-            cachedSqlite3 = null;
-            cachedDbHandle = null;
-            cachedConnectionState = null;
-            cachedVfsName = undefined;
-            vfsRegistered = false;
-            migrationCompleted = false;
-
-            wasmLog('IndexedDB cleared, reloading page to retry...');
-            // Reload the page to get a fresh start
-            if (typeof window !== 'undefined') {
-              window.location.reload();
-            }
-          } catch (clearErr) {
-            wasmLog('Failed to clear IndexedDB:', clearErr);
-          }
-        }
-
+        // Never delete stored data here: opening can also fail temporarily, and
+        // this database may be the only copy. DatabaseContext shows an error
+        // screen with a retry and a reset that the user has to confirm.
         globalInitPromise = null;
         globalDbInstance = null;
         throw err;
