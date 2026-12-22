@@ -3,7 +3,7 @@ import { query, run } from '../db/index.js';
 import type { Budget } from '@fluxby/shared';
 import {
   getEffectiveProfileId,
-  // verifyBudgetProfile is available for future use
+  verifyBudgetProfile,
 } from '../middleware/profileAuth.js';
 import {
   validate,
@@ -232,6 +232,11 @@ router.post('/', validate(createBudgetSchema), (req, res) => {
 router.patch('/:id', validate(updateBudgetSchema), (req, res) => {
   try {
     const id = parseInt(req.params.id);
+    if (!verifyBudgetProfile(id, getEffectiveProfileId(req))) {
+      return res
+        .status(404)
+        .json({ success: false, error: 'Budget not found' });
+    }
     const { categoryId, amount, period, startDate, endDate } = req.body;
 
     const updates: string[] = [];
@@ -300,6 +305,11 @@ router.delete('/', (req, res) => {
 router.delete('/:id', (req, res) => {
   try {
     const id = parseInt(req.params.id);
+    if (!verifyBudgetProfile(id, getEffectiveProfileId(req))) {
+      return res
+        .status(404)
+        .json({ success: false, error: 'Budget not found' });
+    }
     run('DELETE FROM budgets WHERE id = ?', [id]);
     res.json({ success: true });
   } catch (error) {
