@@ -30,7 +30,11 @@ import { createHouseholdPlanningService } from './data/household-planning';
  * The API server is an optional layer for external integrations.
  */
 
-import { readFromOPFSSync, isSettingsCacheInitialized } from '@fluxby/database';
+import {
+  readFromOPFSSync,
+  isSettingsCacheInitialized,
+  type AsyncDatabaseConnection,
+} from '@fluxby/database';
 import {
   suggestCategories,
   detectDirectionConvention,
@@ -371,6 +375,49 @@ function getActiveProfileId(): string | null {
     return readFromOPFSSync<string>('fluxby.activeProfileId');
   }
   return null;
+}
+
+/**
+ * Delete one category, or all of them, with the rules and budgets that depend
+ * on it. Its transactions become uncategorized and its subcategories become
+ * main categories, so nothing keeps pointing at a deleted category.
+ */
+async function deleteCategories(
+  db: AsyncDatabaseConnection,
+  profileId: string,
+  categoryId?: string
+): Promise<number> {
+  const now = Date.now();
+  const matches = (column: string) =>
+    categoryId ? `${column} = ?` : `${column} IS NOT NULL`;
+  const params = categoryId ? [now, profileId, categoryId] : [now, profileId];
+
+  for (const [table, column] of [
+    ['transactions', 'category_id'],
+    ['categories', 'parent_id'],
+  ]) {
+    await db.runAsync(
+      `UPDATE ${table} SET ${column} = NULL, updated_at = ? WHERE profile_id = ? AND is_deleted = 0 AND ${matches(column)}`,
+      params
+    );
+  }
+  for (const table of [
+    'category_rules',
+    'advanced_category_rules',
+    'budgets',
+    'transaction_category_decisions',
+  ]) {
+    await db.runAsync(
+      `UPDATE ${table} SET is_deleted = 1, updated_at = ? WHERE profile_id = ? AND is_deleted = 0 AND ${matches('category_id')}`,
+      params
+    );
+  }
+
+  const result = await db.runAsync(
+    `UPDATE categories SET is_deleted = 1, updated_at = ? WHERE profile_id = ? AND is_deleted = 0 AND ${matches('id')}`,
+    params
+  );
+  return result.changes;
 }
 
 /**
@@ -843,10 +890,18 @@ export function createDataService(db: FinancialDatabase) {
       const pid = profileId();
       if (!pid) throw new Error('No active profile');
 
-      await db.runAsync(
-        'UPDATE accounts SET is_deleted = 1, updated_at = ? WHERE id = ? AND profile_id = ?',
-        [Date.now(), id, pid]
-      );
+      // The transactions go with the account, as the confirmation says.
+      await db.transactionAsync(async (db) => {
+        const now = Date.now();
+        await db.runAsync(
+          'UPDATE transactions SET is_deleted = 1, updated_at = ? WHERE account_id = ? AND profile_id = ? AND is_deleted = 0',
+          [now, id, pid]
+        );
+        await db.runAsync(
+          'UPDATE accounts SET is_deleted = 1, updated_at = ? WHERE id = ? AND profile_id = ?',
+          [now, id, pid]
+        );
+      });
     },
 
     // ============= Categories =============
@@ -1020,10 +1075,7 @@ export function createDataService(db: FinancialDatabase) {
       const pid = profileId();
       if (!pid) throw new Error('No active profile');
 
-      await db.runAsync(
-        'UPDATE categories SET is_deleted = 1, updated_at = ? WHERE id = ? AND profile_id = ?',
-        [Date.now(), id, pid]
-      );
+      await db.transactionAsync((db) => deleteCategories(db, pid, id));
     },
 
     // ============= Transactions =============
@@ -3822,12 +3874,11 @@ export function createDataService(db: FinancialDatabase) {
       const pid = profileId();
       if (!pid) return { deleted: 0 };
 
-      const result = await db.runAsync(
-        'UPDATE categories SET is_deleted = 1, updated_at = ? WHERE profile_id = ? AND is_deleted = 0',
-        [Date.now(), pid]
+      const deleted = await db.transactionAsync((db) =>
+        deleteCategories(db, pid)
       );
 
-      return { deleted: result.changes };
+      return { deleted };
     },
 
     // ============= Account Methods =============
@@ -3856,12 +3907,14 @@ export function createDataService(db: FinancialDatabase) {
       const pid = profileId();
       if (!pid) return { deleted: 0 };
 
-      const result = await db.runAsync(
-        'UPDATE accounts SET is_deleted = 1, updated_at = ? WHERE profile_id = ? AND is_deleted = 0',
-        [Date.now(), pid]
-      );
-
-      return { deleted: result.changes };
+      return db.transactionAsync(async (db) => {
+        await createDataService(db).deleteAllTransactions();
+        const result = await db.runAsync(
+          'UPDATE accounts SET is_deleted = 1, updated_at = ? WHERE profile_id = ? AND is_deleted = 0',
+          [Date.now(), pid]
+        );
+        return { deleted: result.changes };
+      });
     },
 
     async deleteAllAddressBook() {

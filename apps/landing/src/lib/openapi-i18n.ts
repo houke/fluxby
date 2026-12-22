@@ -298,6 +298,33 @@ const englishFromDutch: Record<string, string> = {
 const dutchFromEnglish: Record<string, string> = {
   'API for managing financial transactions, categories, budgets, and analytics. This API is intended for developers building custom interfaces.':
     'API voor het beheren van financiële transacties, categorieën, budgetten en analyses. Deze API is bedoeld voor ontwikkelaars die eigen interfaces bouwen.',
+  'An account with this IBAN exists in another profile':
+    'Er bestaat al een rekening met deze IBAN in een ander profiel',
+  'Apply one rule to all transactions, including categorized ones':
+    'Pas één regel toe op alle transacties, ook als ze al een categorie hebben',
+  'Budget deleted': 'Budget verwijderd',
+  'Budget not found': 'Budget niet gevonden',
+  'Budget updated': 'Budget bijgewerkt',
+  'Category deleted; its transactions become uncategorized':
+    'Categorie verwijderd; de transacties hebben geen categorie meer',
+  'Delete a budget': 'Verwijder een budget',
+  'Delete a category with its subcategories and rules':
+    'Verwijder een categorie met de subcategorieën en regels',
+  'First transactions and the accounts found in the file':
+    'Eerste transacties en de gevonden rekeningen in het bestand',
+  'Merchant name; rules are checked first, then earlier transactions':
+    'Naam van de winkel; eerst worden regels gecontroleerd, daarna eerdere transacties',
+  'No file or no transactions found':
+    'Geen bestand of geen transacties gevonden',
+  'Number of updated transactions': 'Aantal bijgewerkte transacties',
+  'Preview a CSV file without importing it':
+    'Bekijk een CSV-bestand zonder het te importeren',
+  'Rule not found': 'Regel niet gevonden',
+  'Suggest a category for a merchant name':
+    'Stel een categorie voor bij de naam van een winkel',
+  'Suggested category with its source (rule or history), or null':
+    'Voorgestelde categorie met de herkomst (rule of history), of null',
+  'Update a budget': 'Werk een budget bij',
   Accounts: 'Rekeningen',
   AddressBook: 'Adresboek',
   'Address Book': 'Adresboek',

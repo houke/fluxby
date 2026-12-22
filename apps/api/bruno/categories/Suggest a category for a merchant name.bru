@@ -1,0 +1,24 @@
+meta {
+  name: Suggest a category for a merchant name
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/categories/suggest
+  body: none
+  auth: none
+}
+
+headers {
+  X-Profile-Id: {{profileId}}
+}
+
+docs {
+  # Suggest a category for a merchant name
+  
+  No description provided.
+  
+  ## Endpoint
+  `GET /api/categories/suggest`
+}

@@ -238,7 +238,22 @@ router.get('/', (req, res) => {
  *       404:
  *         description: Categorie niet gevonden
  */
-// GET suggested category for a merchant name
+/**
+ * @swagger
+ * /api/categories/suggest:
+ *   get:
+ *     summary: Suggest a category for a merchant name
+ *     tags: [Categories]
+ *     parameters:
+ *       - in: query
+ *         name: merchant
+ *         schema:
+ *           type: string
+ *         description: Merchant name; rules are checked first, then earlier transactions
+ *     responses:
+ *       200:
+ *         description: Suggested category with its source (rule or history), or null
+ */
 // Note: this must be registered BEFORE the '/:id' route so '/suggest' is not interpreted as an id
 router.get('/suggest', (req, res) => {
   try {
@@ -651,7 +666,24 @@ router.patch('/:id', validate(updateCategorySchema), (req, res) => {
   }
 });
 
-// DELETE category
+/**
+ * @swagger
+ * /api/categories/{id}:
+ *   delete:
+ *     summary: Delete a category with its subcategories and rules
+ *     tags: [Categories]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Category deleted; its transactions become uncategorized
+ *       404:
+ *         description: Category not found
+ */
 router.delete('/:id', (req, res) => {
   try {
     const id = parseInt(req.params.id);
@@ -907,11 +939,31 @@ router.post('/rules/apply-all', (req, res) => {
   }
 });
 
-// POST apply specific rule to ALL transactions (including categorized ones)
+/**
+ * @swagger
+ * /api/categories/rules/{id}/apply:
+ *   post:
+ *     summary: Apply one rule to all transactions, including categorized ones
+ *     tags: [Rules]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Number of updated transactions
+ *       404:
+ *         description: Rule not found
+ */
 router.post('/rules/:id/apply', (req, res) => {
   try {
     const profileId = getEffectiveProfileId(req);
     const id = parseInt(req.params.id);
+    if (!verifyEntityBelongsToProfile('category_rules', id, profileId)) {
+      return res.status(404).json({ success: false, error: 'Rule not found' });
+    }
     const applied = applyRuleToAll(id, profileId);
     res.json({ success: true, data: applied });
   } catch (error) {

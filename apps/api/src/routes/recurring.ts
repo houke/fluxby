@@ -354,7 +354,6 @@ router.post('/detect', (req, res) => {
        FROM transactions t
        JOIN accounts a ON t.account_id = a.id
        WHERE a.profile_id = ? 
-         AND t.is_deleted = 0
          AND t.type = 'expense'
        ORDER BY merchant_name, date`,
       [profileId]
@@ -600,8 +599,8 @@ router.post('/detect', (req, res) => {
             id, opposing_iban, merchant_name, pattern_type, 
             avg_amount, last_amount, last_date, next_expected_date,
             is_active, is_confirmed, is_dismissed, is_variable, transaction_count,
-            profile_id, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 0, ?, ?, ?, ?, ?)`,
+            profile_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 0, ?, ?, ?)`,
           [
             id,
             group.opposing_iban,
@@ -614,8 +613,6 @@ router.post('/detect', (req, res) => {
             isVariable ? 1 : 0,
             dates.length,
             profileId,
-            now,
-            now,
           ]
         );
         detected++;

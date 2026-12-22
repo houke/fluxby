@@ -288,9 +288,7 @@ export function getCategoryBreakdown(
       COUNT(*) as transaction_count
     FROM transactions t
     LEFT JOIN categories c ON t.category_id = c.id
-    ${dateFilter.where} ${
-      dateFilter.where ? 'AND' : 'WHERE'
-    } ${amountCondition} AND t.type != 'transfer' ${transferCategoryFilter} ${profileFilter}
+    ${dateFilter.where} AND ${amountCondition} AND t.type != 'transfer' ${transferCategoryFilter} ${profileFilter}
     GROUP BY t.category_id
     ORDER BY total_amount DESC
   `,
@@ -544,7 +542,8 @@ function buildDateFilter(
   startDate?: string,
   endDate?: string
 ): { where: string; params: unknown[] } {
-  const conditions: string[] = [];
+  // Always returns a WHERE clause, so callers can append their own conditions.
+  const conditions: string[] = ['1 = 1'];
   const params: unknown[] = [];
 
   if (startDate) {
@@ -558,7 +557,7 @@ function buildDateFilter(
   }
 
   return {
-    where: conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '',
+    where: `WHERE ${conditions.join(' AND ')}`,
     params,
   };
 }

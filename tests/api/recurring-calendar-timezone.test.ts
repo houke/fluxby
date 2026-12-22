@@ -20,14 +20,6 @@ describe('Recurring calendar timezone stability', () => {
   });
 
   it('projects monthly entries from date-only strings without timezone drift', async () => {
-    try {
-      run(
-        'ALTER TABLE recurring_patterns ADD COLUMN is_dismissed INTEGER DEFAULT 0'
-      );
-    } catch {
-      // Column already exists in newer schemas.
-    }
-
     const createResponse = await request(server)
       .post('/api/profiles')
       .send({ name: 'Recurring Calendar TZ', type: 'personal' });

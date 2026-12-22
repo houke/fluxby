@@ -5,6 +5,14 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { getLocalHttpsOptions } from '../../scripts/dev-cert.mjs';
 import { offlinePrecache } from '../../scripts/offline-precache.mjs';
+import { en } from './src/lib/i18n/en';
+import { getPages } from './src/lib/pages';
+import {
+  renderLlmsTxt,
+  renderPageHtml,
+  renderRobots,
+  renderSitemap,
+} from './src/lib/site-files';
 
 // Read root package.json for app version
 const rootPackageJson = JSON.parse(
@@ -42,6 +50,29 @@ export default defineConfig({
       apply: 'serve',
       transformIndexHtml: (html: string) =>
         html.replace(/'sha256-[^']+'/, "'unsafe-inline'"),
+    },
+    {
+      // GitHub Pages serves docs/accounts.html at /docs/accounts. Without these
+      // files every page but the first answers 404, which search engines skip.
+      name: 'fluxby-site-files',
+      apply: 'build',
+      enforce: 'post',
+      generateBundle(_options, bundle) {
+        const index = bundle['index.html'];
+        if (index?.type !== 'asset') throw new Error('Missing index.html');
+        const pages = getPages(en);
+        const indexHtml = String(index.source);
+        const emit = (fileName: string, source: string) =>
+          this.emitFile({ type: 'asset', fileName, source });
+        for (const page of pages) {
+          const html = renderPageHtml(indexHtml, page);
+          if (page.path === '/') index.source = html;
+          else emit(`${page.path.slice(1)}.html`, html);
+        }
+        emit('sitemap.xml', renderSitemap(pages));
+        emit('robots.txt', renderRobots());
+        emit('llms.txt', renderLlmsTxt(pages));
+      },
     },
     offlinePrecache({
       serviceWorkerPath: resolve(__dirname, 'public/sw.js'),

@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useLanguage } from '../contexts/LanguageContext';
+import { getPages } from '../lib/pages';
+import { SITE_URL } from '../lib/site-files';
 
 interface HeadManagerProps {
   title?: string;
@@ -13,16 +15,8 @@ export function HeadManager({ title, description }: HeadManagerProps) {
 
   useEffect(() => {
     // Get current page data
-    const pageSpecific = {
-      '/features': t.metadata.pages.features,
-      '/pricing': t.metadata.pages.pricing,
-      '/updates': t.metadata.pages.updates,
-      '/about': t.metadata.pages.about,
-      '/docs': t.metadata.pages.docs,
-      '/help': t.metadata.pages.help,
-    };
-    const currentPage =
-      pageSpecific[location.pathname as keyof typeof pageSpecific];
+    const path = location.pathname.replace(/\/+$/, '') || '/';
+    const currentPage = getPages(t).find((page) => page.path === path);
     const defaultData = t.metadata.default;
 
     // Set title
@@ -52,6 +46,22 @@ export function HeadManager({ title, description }: HeadManagerProps) {
     setMetaTag('og:description', finalDescription);
     setMetaTag('og:url', window.location.href);
     setMetaTag('og:type', 'website');
+
+    // The HTML file of the first page has a canonical link; keep it correct
+    // while navigating, and leave it out on unknown pages.
+    let canonical = document.querySelector<HTMLLinkElement>(
+      'link[rel="canonical"]'
+    );
+    if (!currentPage) {
+      canonical?.remove();
+    } else {
+      if (!canonical) {
+        canonical = document.createElement('link');
+        canonical.rel = 'canonical';
+        document.head.appendChild(canonical);
+      }
+      canonical.href = `${SITE_URL}${currentPage.path}`;
+    }
   }, [title, description, location.pathname, t]);
 
   return null;

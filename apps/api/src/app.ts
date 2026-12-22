@@ -125,6 +125,10 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+app.use('/api', (_req, res) => {
+  res.status(404).json({ success: false, error: 'Endpoint not found' });
+});
+
 // Error handling middleware
 app.use(
   (

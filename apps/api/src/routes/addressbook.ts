@@ -1284,8 +1284,13 @@ router.post('/shared-iban-merchants', (req, res) => {
         updated++;
       } else {
         run(
-          'INSERT INTO shared_iban_merchants (iban, original_name, display_name) VALUES (?, ?, ?)',
-          [iban, merchant.originalName, merchant.displayName]
+          'INSERT INTO shared_iban_merchants (iban, original_name, display_name, profile_id) VALUES (?, ?, ?, ?)',
+          [
+            iban,
+            merchant.originalName,
+            merchant.displayName,
+            getEffectiveProfileId(req),
+          ]
         );
         added++;
       }

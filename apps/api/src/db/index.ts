@@ -124,6 +124,24 @@ export function initializeDatabase(): void {
     // Column already exists
   }
 
+  // Add profile_id column to shared IBAN merchants if it doesn't exist
+  try {
+    db.exec(
+      'ALTER TABLE shared_iban_merchants ADD COLUMN profile_id INTEGER DEFAULT 1'
+    );
+  } catch {
+    // Column already exists
+  }
+
+  // Add is_dismissed column to recurring patterns if it doesn't exist
+  try {
+    db.exec(
+      'ALTER TABLE recurring_patterns ADD COLUMN is_dismissed INTEGER DEFAULT 0'
+    );
+  } catch {
+    // Column already exists
+  }
+
   // Add payment_method column to transactions if it doesn't exist
   try {
     db.exec('ALTER TABLE transactions ADD COLUMN payment_method TEXT');
@@ -1247,7 +1265,8 @@ function consolidateSharedIbanMerchantsIntoAddressBook(): void {
     // Step 3: Migrate shared_iban_merchants to address_book
     const merchants = db
       .prepare(
-        `SELECT id, iban, original_name, display_name, notes, created_at 
+        `SELECT id, iban, original_name, display_name, notes, created_at,
+                COALESCE(profile_id, 1) as profile_id
          FROM shared_iban_merchants 
          ORDER BY id`
       )
@@ -1258,6 +1277,7 @@ function consolidateSharedIbanMerchantsIntoAddressBook(): void {
       display_name: string;
       notes: string | null;
       created_at: string;
+      profile_id: number;
     }>;
 
     const idMapping = new Map<number, number>(); // old_id -> new_id
@@ -1268,10 +1288,12 @@ function consolidateSharedIbanMerchantsIntoAddressBook(): void {
         const existing = db
           .prepare(
             `SELECT id FROM address_book 
-             WHERE iban = ? AND (original_name = ? OR (original_name IS NULL AND name = ?))`
+             WHERE iban = ? AND COALESCE(profile_id, 1) = ?
+               AND (original_name = ? OR (original_name IS NULL AND name = ?))`
           )
           .get(
             merchant.iban,
+            merchant.profile_id,
             merchant.original_name,
             merchant.original_name
           ) as { id: number } | undefined;
@@ -1287,15 +1309,16 @@ function consolidateSharedIbanMerchantsIntoAddressBook(): void {
         try {
           const result = db
             .prepare(
-              `INSERT INTO address_book (iban, name, original_name, notes, created_at) 
-               VALUES (?, ?, ?, ?, ?)`
+              `INSERT INTO address_book (iban, name, original_name, notes, created_at, profile_id)
+               VALUES (?, ?, ?, ?, ?, ?)`
             )
             .run(
               merchant.iban,
               merchant.display_name,
               merchant.original_name,
               merchant.notes,
-              merchant.created_at
+              merchant.created_at,
+              merchant.profile_id
             );
           idMapping.set(merchant.id, Number(result.lastInsertRowid));
         } catch {

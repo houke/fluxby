@@ -2738,7 +2738,8 @@ export const nl: TranslationKeys = {
     description: 'Omschrijving',
     save: 'Opslaan',
     cancel: 'Annuleren',
-    deleteConfirm: 'Weet je zeker dat je deze categorie wilt verwijderen?',
+    deleteConfirm:
+      'Weet je zeker dat je deze categorie wilt verwijderen? De regels en budgetten ervan worden ook verwijderd. De transacties worden ongecategoriseerd en subcategorieën worden hoofdcategorieën.',
     rules: 'Regels',
     addKeywords: 'Trefwoorden toevoegen',
     keywordsPlaceholder: 'bijv. Albert Heijn, Jumbo, AH',

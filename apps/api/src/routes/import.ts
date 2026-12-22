@@ -11,6 +11,7 @@ import {
 } from '../services/csv-parser.js';
 import { applyCategoryRules } from '../services/categorization.js';
 import { getEffectiveProfileId } from '../middleware/profileAuth.js';
+import { getTransferCategoryId } from '../services/transfer-category.js';
 import { isRegexSafe, escapeRegex } from '../utils/index.js';
 import type { TransactionCreate } from '@fluxby/shared';
 
@@ -589,7 +590,7 @@ router.post('/csv', upload.single('file'), async (req, res) => {
          WHERE ci.iban = transactions.opposing_account_iban
          AND ab.profile_id = ?
        )
-       WHERE opposing_account_iban IN (SELECT iban FROM contact_ibans ci JOIN address_book ab ON ab.id = ci.contact_id WHERE ab.profile_id = ?)
+       WHERE opposing_account_iban IN (SELECT ci.iban FROM contact_ibans ci JOIN address_book ab ON ab.id = ci.contact_id WHERE ab.profile_id = ?)
          AND profile_id = ?
          AND address_book_id IS NULL
          AND import_hash IN (${categorizedTransactions
@@ -635,8 +636,13 @@ router.post('/csv', upload.single('file'), async (req, res) => {
     // transfer and prevents double-counting in totals.
     run(
       `UPDATE transactions
-       SET type = 'transfer', category_id = 10
-       WHERE opposing_account_iban IN (SELECT iban FROM accounts)`
+       SET type = 'transfer',
+           category_id = COALESCE(?, category_id)
+       WHERE profile_id = ?
+         AND opposing_account_iban IN (
+           SELECT iban FROM accounts WHERE profile_id = ?
+         )`,
+      [getTransferCategoryId(profileId), profileId, profileId]
     );
 
     // Update account balance to the latest known balance_after for this account
@@ -1238,7 +1244,33 @@ router.post('/generic/import', upload.single('file'), async (req, res) => {
   }
 });
 
-// POST preview CSV without importing - detects new accounts
+/**
+ * @swagger
+ * /api/import/preview:
+ *   post:
+ *     summary: Preview a CSV file without importing it
+ *     tags: [Import]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - file
+ *             properties:
+ *               file:
+ *                 type: string
+ *                 format: binary
+ *               bank:
+ *                 type: string
+ *                 default: ing
+ *     responses:
+ *       200:
+ *         description: First transactions and the accounts found in the file
+ *       400:
+ *         description: No file or no transactions found
+ */
 router.post('/preview', upload.single('file'), (req, res) => {
   try {
     if (!req.file) {

@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.17.0
+
+**Release Date:** 2026-12-22
+
+### Features
+
+- **landing:** add llms.txt, a sitemap and a real file for every page
+
+### Bug Fixes
+
+- **landing:** repair the macOS and RPM downloads
+- **web:** delete what belongs to a deleted account or category
+- **api:** make every endpoint work on a new database and describe them all
+
+### Documentation
+
+- **landing:** bring docs, help and website texts in line with the app
+
 ## v1.16.1
 
 **Release Date:** 2026-12-22

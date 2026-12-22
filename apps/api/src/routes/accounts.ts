@@ -29,7 +29,6 @@ interface DBAccount {
   type: string;
   bank: string;
   current_balance: number;
-  initial_balance: number;
   created_at: string;
   profile_id: number;
   calculated_balance?: number;
@@ -173,11 +172,17 @@ router.get('/:id', (req, res) => {
     const profileId = getEffectiveProfileId(req);
 
     const row = queryOne<DBAccount>(
-      `SELECT a.*, (COALESCE(a.initial_balance, 0) + COALESCE(SUM(t.amount), 0)) as calculated_balance
+      `SELECT a.*,
+              COALESCE(
+                (SELECT t.balance_after FROM transactions t
+                 WHERE t.account_id = a.id
+                 ORDER BY t.date DESC, t.id DESC
+                 LIMIT 1),
+                a.current_balance,
+                0
+              ) as calculated_balance
        FROM accounts a
-       LEFT JOIN transactions t ON t.account_id = a.id
-       WHERE a.id = ? AND a.profile_id = ?
-       GROUP BY a.id`,
+       WHERE a.id = ? AND a.profile_id = ?`,
       [id, profileId]
     );
 
@@ -235,6 +240,8 @@ router.get('/:id', (req, res) => {
  *         description: Bestaande rekening bijgewerkt
  *       400:
  *         description: IBAN en naam zijn verplicht
+ *       409:
+ *         description: An account with this IBAN exists in another profile
  */
 router.post('/', validate(createAccountSchema), (req, res) => {
   try {
@@ -266,6 +273,14 @@ router.post('/', validate(createAccountSchema), (req, res) => {
       return res.status(200).json({
         success: true,
         data: { id: existing.id, updated: true },
+      });
+    }
+
+    // An IBAN is unique across the whole database.
+    if (queryOne('SELECT id FROM accounts WHERE iban = ?', [iban])) {
+      return res.status(409).json({
+        success: false,
+        error: 'An account with this IBAN exists in another profile',
       });
     }
 

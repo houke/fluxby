@@ -1,4 +1,5 @@
 import { useLanguage } from '../../contexts/LanguageContext';
+import { ApiExampleBlock } from '../../components/docs/ApiReference';
 import CodeBlock from '../../components/docs/CodeBlock';
 
 export default function DocsErrors() {
@@ -23,7 +24,10 @@ export default function DocsErrors() {
         <CodeBlock
           code={`{
   "success": false,
-  "error": "Valid bearer token required"
+  "error": "Validation failed",
+  "details": [
+    { "field": "date", "message": "Date must be in YYYY-MM-DD format" }
+  ]
 }`}
           language='json'
         />
@@ -84,16 +88,7 @@ export default function DocsErrors() {
       <p className='text-gray-600 dark:text-gray-400'>
         {t.docs.errors.invalidProfileText}
       </p>
-      <div className='not-prose mt-4'>
-        <CodeBlock
-          code={`// Status: 404 Not Found
-{
-  "error": "Profile not found",
-  "message": "No profile exists with the provided ID"
-}`}
-          language='json'
-        />
-      </div>
+      <ApiExampleBlock name='errorUnknownProfile' />
 
       <h3 className='mt-6 text-lg font-semibold text-gray-900 dark:text-gray-100'>
         {t.docs.errors.missingFieldsTitle}
@@ -101,20 +96,7 @@ export default function DocsErrors() {
       <p className='text-gray-600 dark:text-gray-400'>
         {t.docs.errors.missingFieldsText}
       </p>
-      <div className='not-prose mt-4'>
-        <CodeBlock
-          code={`// Status: 400 Bad Request
-{
-  "error": "Validation failed",
-  "message": "Request body contains invalid data",
-  "details": {
-    "amount": "Amount must be a positive number",
-    "date": "Date is required"
-  }
-}`}
-          language='json'
-        />
-      </div>
+      <ApiExampleBlock name='errorValidation' />
 
       <h3 className='mt-6 text-lg font-semibold text-gray-900 dark:text-gray-100'>
         {t.docs.errors.resourceNotFoundTitle}
@@ -122,16 +104,7 @@ export default function DocsErrors() {
       <p className='text-gray-600 dark:text-gray-400'>
         {t.docs.errors.resourceNotFoundText}
       </p>
-      <div className='mt-4'>
-        <CodeBlock
-          code={`// Status: 404 Not Found
-{
-  "error": "Not Found",
-  "message": "The requested resource does not exist"
-}`}
-          language='json'
-        />
-      </div>
+      <ApiExampleBlock name='errorNotFound' />
 
       <h2 className='mt-12 text-2xl font-bold text-gray-900 dark:text-gray-100'>
         {t.docs.errors.bestPracticesTitle}

@@ -4,6 +4,7 @@ import {
   BookOpen,
   Brain,
   Building2,
+  Code,
   Database,
   Download,
   ExternalLink,
@@ -25,6 +26,7 @@ import {
   Sun,
   Tag,
   Target,
+  Trash2,
   TrendingUp,
   Users,
   Wrench,
@@ -37,6 +39,34 @@ const UpdatesContent = () => {
   const updatesPage = t.legal?.updatesPage;
 
   const releases = [
+    {
+      version: '1.17.0',
+      date: updatesPage?.v1170Date,
+      title: updatesPage?.v1170Title,
+      description: updatesPage?.v1170Description,
+      features: [
+        {
+          icon: Trash2,
+          title: updatesPage?.v1170F1Title,
+          description: updatesPage?.v1170F1Desc,
+        },
+        {
+          icon: Download,
+          title: updatesPage?.v1170F2Title,
+          description: updatesPage?.v1170F2Desc,
+        },
+        {
+          icon: BookOpen,
+          title: updatesPage?.v1170F3Title,
+          description: updatesPage?.v1170F3Desc,
+        },
+        {
+          icon: Code,
+          title: updatesPage?.v1170F4Title,
+          description: updatesPage?.v1170F4Desc,
+        },
+      ],
+    },
     {
       version: '1.16.1',
       date: updatesPage?.v1161Date,
@@ -841,15 +871,18 @@ const UpdatesContent = () => {
                     <span className='rounded-full bg-purple-100 px-3 py-1 text-sm font-semibold text-purple-700 dark:bg-purple-900/30 dark:text-purple-300'>
                       v{release.version}
                     </span>
-                    <a
-                      href={`https://github.com/houke/fluxby/releases/tag/v${release.version}`}
-                      target='_blank'
-                      rel='noopener noreferrer'
-                      className='flex items-center gap-1 text-sm text-purple-600 transition-colors hover:text-purple-800 dark:text-purple-400 dark:hover:text-purple-300'
-                    >
-                      {updatesPage?.viewRelease}
-                      <ExternalLink className='h-3 w-3' />
-                    </a>
+                    {/* GitHub has no release of the first version. */}
+                    {release.version !== '1.0.0' && (
+                      <a
+                        href={`https://github.com/houke/fluxby/releases/tag/v${release.version}`}
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        className='flex items-center gap-1 text-sm text-purple-600 transition-colors hover:text-purple-800 dark:text-purple-400 dark:hover:text-purple-300'
+                      >
+                        {updatesPage?.viewRelease}
+                        <ExternalLink className='h-3 w-3' />
+                      </a>
+                    )}
                   </div>
                   <p className='text-gray-500 dark:text-gray-400'>
                     {release.date}

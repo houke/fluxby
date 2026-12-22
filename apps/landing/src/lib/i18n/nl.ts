@@ -19,8 +19,7 @@ export interface LandingTranslationKeys {
     mac: {
       name: string;
       description: string;
-      aarchLabel: string;
-      x64Label: string;
+      universalLabel: string;
     };
     windows: {
       name: string;
@@ -296,8 +295,7 @@ export const nl: LandingTranslationKeys = {
     mac: {
       name: 'macOS',
       description: 'Voor Apple Silicon en Intel Macs',
-      aarchLabel: 'Apple Silicon',
-      x64Label: 'Intel Mac',
+      universalLabel: 'Apple Silicon en Intel',
     },
     windows: {
       name: 'Windows',
@@ -398,7 +396,7 @@ export const nl: LandingTranslationKeys = {
         description:
           'Krijg een compleet beeld van je financiële gezondheid in één oogopslag. Zie je maandelijkse inkomsten, uitgaven en spaartrend met mooie visualisaties.',
         features: [
-          'Realtime saldo updates',
+          'Saldo uit je laatste import',
           'Maandelijkse inkomsten vs uitgaven grafiek',
           'Recente transacties lijst',
         ],
@@ -416,11 +414,11 @@ export const nl: LandingTranslationKeys = {
       {
         title: 'Budget planning',
         description:
-          'Stel je uitgavendoelen in en monitor ze met visuele voortgangsbalken. Blijf op koers en krijg meldingen wanneer je limieten nadert.',
+          'Stel je uitgavendoelen in en monitor ze met visuele voortgangsbalken. Zie in één oogopslag welke budgetten over de limiet zijn.',
         features: [
           'Aangepaste budget categorieën',
           'Voortgang tracking',
-          'Uitgaven alerts',
+          'Waarschuwing bij een overschreden budget',
         ],
       },
       {
@@ -466,11 +464,11 @@ export const nl: LandingTranslationKeys = {
       {
         title: 'Apparaat synchronisatie',
         description:
-          'Houd je data gesynchroniseerd op al je apparaten. Peer-to-peer sync betekent dat je data direct tussen apparaten reist - geen cloud nodig.',
+          'Houd je data gesynchroniseerd op al je apparaten. Met peer-to-peer sync gaan je versleutelde gegevens van apparaat naar apparaat, zonder centrale database.',
         features: [
           'Directe apparaat-naar-apparaat sync',
           'End-to-end versleuteld',
-          'Werkt op lokaal netwerk',
+          'Verbindt na het koppelen vanzelf opnieuw',
         ],
       },
     ],
@@ -523,7 +521,7 @@ export const nl: LandingTranslationKeys = {
       },
     ],
     endpointsTitle: 'API endpoints',
-    moreEndpoints: '... en 20+ meer endpoints',
+    moreEndpoints: '... en nog meer dan 100 endpoints',
     viewDocs: 'Bekijk API docs',
     tryApp: 'Probeer de app',
   },
@@ -685,14 +683,13 @@ export const nl: LandingTranslationKeys = {
             'Maak scripts die automatisch transacties categoriseren of rapporten genereren.',
         },
         {
-          title: 'Mobiele apps',
-          description:
-            'Bouw mobiele companion apps die synchroniseren met je Fluxby data.',
+          title: 'Je eigen apps',
+          description: 'Bouw een eigen interface bovenop de API-database.',
         },
         {
-          title: 'Notificaties',
+          title: 'Waarschuwingen',
           description:
-            'Stel alerts in voor budgetlimieten, ongebruikelijke uitgaven of terugkerende betalingen.',
+            'Laat een script budgetten of verwachte betalingen controleren en je op je eigen manier waarschuwen.',
         },
       ],
       makeFirstRequest: 'Maak je eerste request',
@@ -701,7 +698,7 @@ export const nl: LandingTranslationKeys = {
       requestTitle: 'Request',
       responseTitle: 'Response',
       baseUrlTitle: 'Base URL',
-      baseUrlText: 'Alle API endpoints zijn relatief aan de base URL:',
+      baseUrlText: 'Alle endpoints beginnen met dit adres:',
       nextStepsTitle: 'Volgende stappen',
       nextSteps: [
         'Leer over Authenticatie',
@@ -822,7 +819,7 @@ export const nl: LandingTranslationKeys = {
       listProfilesText: 'Haal alle profielen op om te zien wat beschikbaar is:',
       createProfileTitle: 'Profiel Aanmaken',
       createProfileText:
-        'Maak een nieuw profiel aan met een naam en type (personal of business). Stel X-Language in op en of nl voor de standaardcategorieën. Maak demogegevens met een POST naar /api/profiles/{id}/seed-demo en language in de JSON-body; dit gaat voor X-Language. Zonder taalkeuze wordt Nederlands gebruikt. Bestaande gegevens behouden de taal waarin ze zijn aangemaakt.',
+        'Maak een nieuw profiel aan met een naam en type (zie Profiel Types hieronder). Stel X-Language in op en of nl voor de standaardcategorieën. Maak demogegevens met een POST naar /api/profiles/{id}/seed-demo en language in de JSON-body; dit gaat voor X-Language. Zonder taalkeuze wordt Nederlands gebruikt. Bestaande gegevens behouden de taal waarin ze zijn aangemaakt.',
       profileTypesTitle: 'Profiel Types',
       tableType: 'Type',
       tableDescription: 'Beschrijving',
@@ -830,6 +827,9 @@ export const nl: LandingTranslationKeys = {
         'Voor het bijhouden van persoonlijke financiën, huishoudelijke uitgaven en spaardoelen.',
       businessDesc:
         'Voor freelance inkomsten, zakelijke uitgaven en project-gebaseerde tracking.',
+      sharedDesc:
+        'Voor een gezamenlijk huishouden of een ander gedeeld budget.',
+      savingsDesc: 'Voor spaargeld dat je apart wilt houden.',
       profileTypes: [
         {
           type: 'personal',
@@ -889,7 +889,25 @@ export const nl: LandingTranslationKeys = {
           code: '400',
           description: 'Bad Request - Ongeldige request parameters',
         },
+        {
+          code: '401',
+          description: 'Unauthorized - Bearer-token ontbreekt of is ongeldig',
+        },
+        {
+          code: '403',
+          description:
+            'Forbidden - Deze herkomst of dit adres heeft geen toegang',
+        },
         { code: '404', description: 'Not Found - Resource niet gevonden' },
+        {
+          code: '409',
+          description: 'Conflict - Zoiets bestaat al',
+        },
+        {
+          code: '429',
+          description:
+            'Too Many Requests - Standaard 100 verzoeken per 15 minuten, en 10 per minuut voor profielen, imports, gegevensbeheer en wijzigingen van rekeningen',
+        },
         {
           code: '500',
           description: 'Internal Server Error - Er ging iets mis',
@@ -897,21 +915,21 @@ export const nl: LandingTranslationKeys = {
       ],
       errorResponseTitle: 'Fout Response Formaat',
       errorResponseText:
-        'Wanneer een fout optreedt, retourneert de API een JSON response met details:',
+        'Elke fout heeft success: false en een korte tekst in error. Bij validatiefouten staan de velden ook in details:',
       commonErrorsTitle: 'Veelvoorkomende Fouten',
       invalidProfileTitle: 'Ongeldig Profiel ID',
       invalidProfileText:
-        'Dit treedt op wanneer de X-Profile-ID header een ID bevat dat niet bestaat.',
-      missingFieldsTitle: 'Verplichte Velden Ontbreken',
+        'Je krijgt dit antwoord van /api/profiles. Op andere plekken geeft een X-Profile-ID die niet bestaat lege resultaten in plaats van een fout, dus controleer het ID eerst.',
+      missingFieldsTitle: 'Ongeldige of ontbrekende velden',
       missingFieldsText:
-        'Dit treedt op wanneer verplichte velden niet zijn opgegeven in de request body.',
+        'Een verplicht veld ontbreekt of een waarde heeft de verkeerde vorm. In details staat om welk veld het gaat:',
       resourceNotFoundTitle: 'Resource Niet Gevonden',
       resourceNotFoundText:
         'Dit treedt op wanneer je een resource probeert te benaderen die niet bestaat.',
       bestPracticesTitle: 'Best Practices',
       bestPractices: [
         'Controleer altijd de HTTP status code voordat je de response body parsed',
-        'Implementeer retry logica voor 5xx fouten',
+        'Wacht na een 429 het aantal seconden in retryAfter voordat je het opnieuw probeert',
         'Log foutdetails voor debugging doeleinden',
         'Toon gebruikersvriendelijke foutmeldingen aan eindgebruikers',
       ],
@@ -919,442 +937,251 @@ export const nl: LandingTranslationKeys = {
     // Accounts page
     accounts: {
       title: 'Rekeningen',
-      subtitle:
-        'Beheer bankrekeningen en volg saldi over al je financiële rekeningen.',
+      subtitle: 'Beheer de bankrekeningen van een profiel en hun saldo.',
       listTitle: 'Rekeningen ophalen',
-      listText: 'Haal alle rekeningen op voor het huidige profiel:',
+      listText: 'Haal alle rekeningen van het gekozen profiel op:',
       createTitle: 'Rekening aanmaken',
-      createText: 'Voeg een nieuwe bankrekening toe:',
+      createText:
+        'Voeg een bankrekening toe. Heeft het profiel al een rekening met deze IBAN, dan worden de naam en het type daarvan bijgewerkt. Stel het saldo daarna in met PATCH en currentBalance.',
       requestBody: 'Request body',
-      tableField: 'Veld',
-      tableType: 'Type',
-      tableRequired: 'Verplicht',
-      tableDescription: 'Beschrijving',
-      nameDesc: 'Weergavenaam voor de rekening',
-      typeDesc: 'checking, savings of credit',
       ibanDesc: 'IBAN van de rekening',
-      balanceDesc: 'Startsaldo (standaard: 0)',
+      nameDesc: 'Weergavenaam van de rekening',
+      typeDesc: 'checking, savings of credit (standaard: checking)',
       deleteTitle: 'Rekening verwijderen',
       deleteText:
-        'Verwijder een rekening. Transacties gekoppeld aan deze rekening blijven behouden maar worden ontkoppeld.',
+        'Verwijder een rekening. De transacties blijven bestaan, maar horen niet meer bij een rekening.',
       deleteAllTitle: 'Alle rekeningen verwijderen',
       deleteAllText:
-        'Verwijder alle rekeningen voor het huidige profiel. Alle transacties blijven behouden maar worden ontkoppeld van hun rekeningen.',
-      noteTitle: 'Let op',
+        'Verwijder alle rekeningen van het gekozen profiel. Ook hier blijven de transacties bestaan.',
+      noteTitle: 'Anders dan in de app',
       noteText:
-        'Beide verwijder endpoints behouden transacties door hun account_id op NULL te zetten. Transacties blijven toegankelijk maar zijn niet langer gekoppeld aan een rekening.',
-      endpointsTitle: 'Rekening Endpoints',
-      endpoints: {
-        list: 'Lijst alle rekeningen',
-        create: 'Maak nieuwe rekening',
-        get: 'Haal rekening op op ID',
-        update: 'Update rekening',
-        delete: 'Verwijder rekening',
-        reorder: 'Verander rekening volgorde',
-      },
-      accountObjectTitle: 'Het Rekening Object',
-      fieldsTitle: 'Velden',
-      fields: {
-        id: 'Unieke identifier',
-        iban: 'IBAN rekeningnummer',
-        name: 'Display naam',
-        type: 'Rekening type (checking, savings, credit)',
-        currentBalance: 'Huidig saldo',
-        sortOrder: 'Display volgorde',
-        createdAt: 'Aanmaak timestamp',
-      },
-      createAccountTitle: 'Maak een Rekening',
-      requestTitle: 'Request',
-      responseTitle: 'Response',
-      accountTypesTitle: 'Rekening Types',
-      accountTypes: [
-        { type: 'checking', description: 'Standaard betaalrekening' },
-        { type: 'savings', description: 'Spaarrekening' },
-        { type: 'credit', description: 'Creditcard rekening' },
-      ],
+        'De API bewaart de transacties en zet hun account_id op NULL. In de Fluxby-app verwijder je met een rekening ook de transacties ervan.',
     },
     // Transactions page
     transactions: {
       title: 'Transacties',
-      subtitle:
-        'Zoek, filter en beheer je financiële transacties. Importeer vanuit bankexports of maak handmatig aan.',
+      subtitle: 'Zoek, filter, maak en wijzig transacties.',
       listTitle: 'Transacties ophalen',
-      listText: 'Haal transacties op met krachtige filteropties:',
+      listText:
+        'Haal transacties op, de nieuwste eerst. Alle filters zijn optioneel en te combineren:',
       queryParams: 'Query parameters',
-      startDateDesc: 'Filter vanaf deze datum (JJJJ-MM-DD)',
-      endDateDesc: 'Filter tot deze datum (JJJJ-MM-DD)',
-      categoryDesc: 'Filter op categorie ID of naam',
-      typeDesc: 'inkomsten of uitgaven',
-      searchDesc: 'Zoek in omschrijving en tegenpartij',
-      limitDesc: 'Aantal resultaten (standaard: 50, max: 500)',
-      pageDesc: 'Paginanummer voor paginering',
+      startDateDesc: 'Vanaf deze datum (JJJJ-MM-DD)',
+      endDateDesc: 'Tot en met deze datum (JJJJ-MM-DD)',
+      typeDesc: 'income, expense of transfer',
+      categoryDesc: 'ID van de categorie',
+      accountDesc: 'ID van de rekening',
+      searchDesc:
+        'Tekst in de omschrijving, winkelnaam, naam van de tegenpartij of IBAN van de tegenpartij',
+      amountDesc: 'Laagste en hoogste bedrag; uitgaven zijn negatief',
+      limitDesc: 'Maximumaantal resultaten. Zonder limit krijg je alles.',
+      offsetDesc:
+        'Aantal resultaten om over te slaan, om samen met limit te bladeren',
+      moreFilters:
+        'Je kunt ook filteren op meerdere categorieën, tegenpartijen, betaalmethoden, betaalproviders en contacten uit het adresboek. De OpenAPI-specificatie beschrijft elke parameter.',
+      createTitle: 'Transactie aanmaken',
+      createText:
+        'Voeg zelf een transactie toe. Gebruik een negatief bedrag voor een uitgave:',
       updateTitle: 'Transactie bijwerken',
       updateText:
-        'Wijzig een transactie om de categorie te veranderen, notities toe te voegen of andere velden bij te werken:',
+        'Wijzig de categorie, notities of andere velden van een transactie:',
       importTitle: 'Importeren vanuit CSV',
-      importText: 'Bulk import transacties vanuit je bankexport:',
-      supportedBanks: 'Ondersteunde banken',
-      supportedBanksText:
-        'Momenteel worden ING en ASN Bank CSV exports ondersteund. Meer banken worden toegevoegd in toekomstige updates.',
-      endpointsTitle: 'Transactie Endpoints',
-      endpoints: {
-        list: 'Lijst transacties (met filters)',
-        get: 'Haal transactie op op ID',
-        update: 'Update transactie',
-        delete: 'Verwijder transactie',
-        deleteAll: 'Verwijder alle transacties',
-      },
-      transactionObjectTitle: 'Het Transactie Object',
-      fieldsTitle: 'Velden',
-      fields: {
-        id: 'Unieke identifier',
-        accountId: 'Gekoppelde rekening ID',
-        date: 'Transactie datum',
-        amount: 'Bedrag (positief = inkomsten, negatief = uitgaven)',
-        description: 'Transactie omschrijving',
-        opposingAccountIban: 'Tegenrekening IBAN',
-        opposingAccountName: 'Tegenrekening naam',
-        categoryId: 'Gekoppelde categorie ID',
-        type: 'Type: income of expense',
-        notes: 'Gebruiker notities',
-      },
-      filteringTitle: 'Transacties Filteren',
-      filteringText:
-        'Het GET /api/transactions endpoint ondersteunt uitgebreide filtering:',
-      filterParams: {
-        accountId: 'Filter op rekening',
-        categoryId: 'Filter op categorie',
-        startDate: 'Transacties vanaf datum',
-        endDate: 'Transacties tot datum',
-        type: 'Filter op type (income/expense)',
-        search: 'Zoek in omschrijving',
-        minAmount: 'Minimum bedrag',
-        maxAmount: 'Maximum bedrag',
-      },
-      exampleTitle: 'Voorbeeld: Gefilterde Transacties',
-      requestTitle: 'Request',
-      responseTitle: 'Response',
+      importText:
+        'Wil je veel transacties tegelijk toevoegen, importeer dan een bestand van je bank. Zie:',
     },
     // Categories page
     categories: {
       title: 'Categorieën',
-      subtitle:
-        'Organiseer je transacties met aangepaste categorieën. Stel kleuren, iconen en automatische categorisatieregels in.',
+      subtitle: 'Orden transacties met je eigen categorieën en regels.',
       listTitle: 'Categorieën ophalen',
-      listText: 'Haal alle categorieën op met transactie-aantallen:',
+      listText:
+        'Haal alle categorieën op. Voeg withCounts=true toe voor het aantal transacties per categorie:',
       createTitle: 'Categorie aanmaken',
-      createText: 'Voeg een nieuwe categorie toe met aangepaste stijl:',
+      createText:
+        'Voeg een categorie toe. Met parentId wordt het een subcategorie:',
       requestBody: 'Request body',
-      nameDesc: 'Weergavenaam van de categorie',
-      colorDesc: 'Hex kleurcode (bijv. #22c55e)',
-      iconDesc: 'Emoji icoon voor de categorie',
-      typeDesc: 'inkomsten of uitgaven',
+      nameDesc: 'Naam van de categorie',
+      parentDesc: 'ID van de hoofdcategorie',
+      colorDesc: 'Hex-kleurcode, bijvoorbeeld #22c55e',
+      iconDesc: 'Emoji voor de categorie',
       updateTitle: 'Categorie bijwerken',
       updateText: 'Wijzig een bestaande categorie:',
       deleteTitle: 'Categorie verwijderen',
       deleteText:
-        'Verwijder een categorie. Transacties worden ongecategoriseerd:',
-      autoCategorizationTitle: 'Auto-categorisatie',
+        'Verwijder een categorie met de subcategorieën en regels ervan. De transacties worden ongecategoriseerd:',
+      autoCategorizationTitle: 'Categorisatieregels',
       autoCategorizationText:
-        'Fluxby kan transacties automatisch categoriseren op basis van regels die je definieert. Stel regels in via de app onder Categorieën → Regels, of gebruik de API voor aangepaste automatisering.',
-      endpointsTitle: 'Categorie Endpoints',
-      endpoints: {
-        list: 'Lijst alle categorieën',
-        create: 'Maak nieuwe categorie',
-        get: 'Haal categorie op op ID',
-        update: 'Update categorie',
-        delete: 'Verwijder categorie',
-      },
-      categoryObjectTitle: 'Het Categorie Object',
-      fieldsTitle: 'Velden',
+        'Een regel geeft transacties die bij het patroon passen een categorie. Het patroon is een reguliere expressie en regels met een hogere prioriteit gaan voor. Een nieuwe regel wordt meteen toegepast op ongecategoriseerde transacties.',
       fields: {
-        id: 'Unieke identifier',
-        name: 'Categorie naam',
-        icon: 'Emoji icoon',
-        color: 'Hex kleur code',
         description: 'Optionele beschrijving',
       },
-      createCategoryTitle: 'Maak een Categorie',
-      requestTitle: 'Request',
-      responseTitle: 'Response',
-      ruleEndpoints: {
-        list: 'Lijst alle regels',
-        create: 'Maak nieuwe regel',
-        delete: 'Verwijder regel',
-        apply: 'Pas regel toe op bestaande transacties',
-        applyAll: 'Pas alle regels toe',
-      },
-      ruleExampleTitle: 'Voorbeeld: Maak een Regel',
-      ruleExampleText:
-        "Dit zal automatisch alle transacties die 'albert heijn' of 'jumbo' bevatten categoriseren:",
     },
     // Budgets page
     budgets: {
       title: 'Budgetten',
-      subtitle:
-        'Stel bestedingslimieten in en volg je voortgang. Ontvang meldingen wanneer je budgetlimieten nadert of overschrijdt.',
+      subtitle: 'Stel per categorie een limiet in en zie hoeveel er over is.',
       listTitle: 'Budgetten ophalen',
-      listText: 'Haal alle budgetten op met huidige bestedingsvoortgang:',
-      progressNote: 'Voortgang bijhouden',
+      listText: 'Haal alle budgetten op met wat er al is uitgegeven:',
+      monthDesc: 'Maand om te berekenen (JJJJ-MM, standaard: deze maand)',
+      rangeDesc: 'Periode om te berekenen in plaats van een maand (JJJJ-MM-DD)',
+      progressNote: 'Voor je berekend',
       progressNoteText:
-        'De API berekent automatisch het bestede bedrag, resterend budget en percentage voor elke budgetperiode.',
+        'De API berekent spent, remaining en percentage voor de gevraagde periode. Bij een periode van meerdere maanden worden maandbudgetten vermenigvuldigd met het aantal maanden. De API stuurt geen meldingen.',
       createTitle: 'Budget aanmaken',
-      createText: 'Stel een nieuw budget in met een bestedingslimiet:',
+      createText: 'Stel een limiet in voor een categorie:',
       requestBody: 'Request body',
-      nameDesc: 'Weergavenaam van het budget',
-      amountDesc: "Budgetlimiet in euro's",
-      categoryIdDesc: 'Koppeling aan een specifieke categorie',
-      periodDesc: 'wekelijks, maandelijks of jaarlijks',
+      amountDesc: 'Limiet in euro',
+      categoryIdDesc:
+        'Categorie om te volgen. Zonder categorie worden de uitgaven niet berekend.',
+      periodDesc: 'monthly of yearly (standaard: monthly)',
       updateTitle: 'Budget bijwerken',
-      updateText: 'Wijzig een budgetlimiet of instellingen:',
+      updateText: 'Wijzig de limiet of andere instellingen van een budget:',
       deleteTitle: 'Budget verwijderen',
       deleteText: 'Verwijder een budget:',
-      endpointsTitle: 'Budget Endpoints',
-      endpoints: {
-        list: 'Lijst alle budgetten met voortgang',
-        create: 'Maak nieuw budget',
-        update: 'Update budget',
-        delete: 'Verwijder budget',
-      },
-      budgetObjectTitle: 'Het Budget Object',
-      fieldsTitle: 'Velden',
-      fields: {
-        id: 'Unieke identifier',
-        categoryId: 'Gekoppelde categorie (null voor totaal budget)',
-        amount: 'Budget limiet in euros',
-        period: 'Budget periode',
-        spent: 'Uitgegeven dit periode (berekend)',
-        remaining: 'Resterend budget (berekend)',
-        percentage: 'Percentage gebruikt (berekend)',
-      },
-      createBudgetTitle: 'Maak een Budget',
-      requestTitle: 'Request',
-      responseTitle: 'Response',
-      budgetTypesTitle: 'Budget Types',
-      budgetTypes: [
-        {
-          type: 'Categorie Budget',
-          description:
-            'Stel een limiet in voor een specifieke categorie (bijv. €500 voor Boodschappen)',
-        },
-        {
-          type: 'Totaal Budget',
-          description:
-            'Stel een overall maandelijkse uitgavenlimiet in door categoryId weg te laten',
-        },
-      ],
-      progressTrackingTitle: 'Voortgang Volgen',
-      progressTrackingText:
-        'Wanneer je budgetten ophaalt, zijn de spent, remaining en percentage velden automatisch berekend op basis van transacties in de huidige periode.',
     },
     // Subscriptions page
     subscriptions: {
       title: 'Abonnementen',
-      subtitle:
-        'Detecteer en beheer terugkerende betalingen automatisch. Krijg inzicht in je maandelijkse vaste lasten.',
+      subtitle: 'Vind en beheer terugkerende betalingen.',
       detectionNote: 'Automatische detectie',
       detectionNoteText:
-        'Fluxby analyseert je transactiehistorie en detecteert automatisch terugkerende patronen. Patronen worden gedetecteerd wanneer dezelfde merchant minimaal 3 keer voorkomt met regelmatige intervallen.',
-      objectTitle: 'Het Patroon Object',
+        'Fluxby zoekt naar uitgaven die met vaste tussenpozen terugkomen. Voor een patroon zijn minstens 6 betalingen aan dezelfde winkel of dienst nodig, verspreid over minstens 6 maanden.',
+      objectTitle: 'Het patroonobject',
       objectText:
-        'Een recurring pattern representeert een gedetecteerd abonnement of terugkerende betaling.',
+        'Een patroon is een terugkerende betaling die in je transacties is gevonden. Dit zijn de belangrijkste velden:',
       fields: {
         id: 'Unieke identifier',
-        merchantName: 'Naam van de merchant',
-        patternType: 'weekly, biweekly, monthly, quarterly, yearly',
+        merchantName: 'Naam van de winkel of dienst',
+        patternType: 'weekly, biweekly, monthly, quarterly of yearly',
         avgAmount: 'Gemiddeld bedrag (negatief voor uitgaven)',
-        lastAmount: 'Laatste afgeschreven bedrag',
-        nextExpectedDate: 'Verwachte volgende afschrijfdatum',
-        isConfirmed: 'Of het patroon door de gebruiker is bevestigd',
-        isVariable: 'Of het bedrag varieert (>10% afwijking)',
-        transactionCount: 'Aantal keer dat dit patroon is gedetecteerd',
+        lastAmount: 'Meest recente bedrag',
+        nextExpectedDate: 'Verwachte datum van de volgende betaling',
+        isConfirmed: 'Of je het patroon hebt bevestigd',
+        isVariable: 'Of het bedrag meer dan 10% wisselt',
+        transactionCount: 'Aantal gevonden betalingen',
       },
       listTitle: 'Patronen ophalen',
-      listText: 'Haal alle gedetecteerde terugkerende patronen op:',
+      listText: 'Haal de gevonden terugkerende betalingen op:',
       params: {
-        activeOnly: 'Alleen actieve patronen (default: true)',
-        startDate: 'Startdatum',
-        endDate: 'Einddatum',
+        activeOnly: 'Alleen actieve patronen (standaard: true)',
+        startDate: 'Eerste dag',
+        endDate: 'Laatste dag',
       },
       statsTitle: 'Statistieken ophalen',
-      statsText: 'Krijg een overzicht van je terugkerende kosten:',
+      statsText: 'Krijg een overzicht van je vaste lasten:',
       calendarTitle: 'Verwachte betalingen',
-      calendarText: 'Haal verwachte betalingen op voor een datumbereik:',
+      calendarText: 'Haal de betalingen op die in een periode worden verwacht:',
       detectTitle: 'Patronen detecteren',
-      detectText: 'Voer patroondetectie uit op je transactiehistorie:',
-      detectNote: 'Detectie criteria',
+      detectText: 'Zoek in alle transacties naar terugkerende betalingen:',
+      detectNote: 'Wanneer is iets een patroon?',
       detectCriteria: {
-        minTransactions: 'Minimaal 3 transacties van dezelfde merchant',
-        minSpan: 'Transacties moeten over minimaal 2 maanden verspreid zijn',
-        consistency: 'Consistente intervallen (±3 dagen tolerantie)',
+        minTransactions:
+          'Minstens 6 betalingen aan dezelfde winkel of dienst, met bedragen die hooguit ongeveer 15% verschillen',
+        minSpan: 'Minstens 180 dagen tussen de eerste en laatste betaling',
+        consistency:
+          'Minstens 80% van de tussenpozen wijkt hooguit 12 dagen af van de gebruikelijke tussenpoos',
       },
       actionsTitle: 'Patronen beheren',
       actionsText:
-        'Bevestig patronen als echte abonnementen of negeer false positives:',
+        'Bevestig de abonnementen die je wilt volgen en negeer de rest:',
       confirmTitle: 'Patroon bevestigen',
       dismissTitle: 'Patroon negeren',
       deleteTitle: 'Patroon verwijderen',
-      patternTypesTitle: 'Patroon types',
-      patternTypesText: 'Fluxby detecteert de volgende patronen:',
-      intervalColumn: 'Interval',
+      patternTypesTitle: 'Soorten patronen',
+      patternTypesText:
+        'Het gemiddelde aantal dagen tussen betalingen bepaalt de soort:',
+      intervalColumn: 'Tussenpoos',
       exampleColumn: 'Voorbeeld',
       days: 'dagen',
       examples: {
-        weekly: 'Wekelijkse boodschappen',
-        biweekly: 'Tweewekelijkse loon',
+        weekly: 'Wekelijkse maaltijdbox',
+        biweekly: 'Schoonmaak om de week',
         monthly: 'Netflix, Spotify, huur',
-        quarterly: 'Kwartaalabonnement',
-        yearly: 'Jaarabonnement, verzekering',
-      },
-      endpointsTitle: 'Alle Endpoints',
-      endpoints: {
-        list: 'Lijst alle patronen op',
-        stats: 'Haal statistieken op',
-        calendar: 'Haal verwachte betalingen op',
-        detect: 'Voer patroondetectie uit',
-        confirm: 'Bevestig een patroon',
-        dismiss: 'Negeer een patroon',
-        delete: 'Verwijder een patroon',
+        quarterly: 'Waterrekening',
+        yearly: 'Jaarpremie van een verzekering',
       },
     },
     // Analytics page
     analytics: {
       title: 'Analyses',
-      subtitle:
-        'Krijg inzicht in je bestedingspatronen met uitgebreide analyse-endpoints.',
-      dashboardTitle: 'Dashboard statistieken',
-      dashboardText: 'Krijg een overzicht van je financiële gezondheid:',
-      monthlyTitle: 'Maandelijkse data',
-      monthlyText:
-        'Haal gedetailleerde maandstatistieken op met dagelijkse uitsplitsing:',
+      subtitle: 'Totalen en trends van je inkomsten en uitgaven.',
       queryParams: 'Query parameters',
-      yearDesc: 'Jaar (bijv. 2024)',
-      monthDesc: 'Maand (1-12)',
-      categoriesTitle: 'Categorie uitsplitsing',
-      categoriesText: 'Bekijk hoe uitgaven verdeeld zijn over categorieën:',
-      tipTitle: 'Pro tip',
+      queryText:
+        'Alle voorbeelden hieronder accepteren dezelfde optionele periode. Zonder periode tellen alle transacties mee.',
+      dashboardTitle: 'Dashboardstatistieken',
+      dashboardText: 'Haal de totalen en de grootste categorieën op:',
+      monthlyTitle: 'Per maand',
+      monthlyText: 'Haal inkomsten en uitgaven per maand op:',
+      categoriesTitle: 'Per categorie',
+      categoriesText: 'Zie hoe uitgaven over je categorieën zijn verdeeld:',
+      tipTitle: 'Meer analyses',
       tipText:
-        'Combineer analyse-endpoints met transactiefilters om aangepaste rapporten te maken. Vergelijk bijvoorbeeld uitgaven tussen maanden of volg categorie trends over tijd.',
-      endpointsTitle: 'Analytics Endpoints',
-      endpoints: {
-        dashboard: 'Dashboard statistieken overzicht',
-        monthly: 'Maandelijkse breakdown',
-        categories: 'Uitgaven per categorie',
-        trends: 'Inkomsten/uitgaven trends',
-      },
-      dashboardFieldsTitle: 'Response Velden',
-      dashboardFields: {
-        totalIncome: 'Totaal inkomsten in periode',
-        totalExpenses: 'Totaal uitgaven in periode',
-        balance: 'Netto balans (inkomsten - uitgaven)',
-        transactionCount: 'Aantal transacties',
-        topCategories: 'Top uitgave categorieën',
-      },
-      categoryTitle: 'Categorie Analytics',
-      categoryText: 'Analyseer uitgaven per categorie:',
+        'In de lijst hieronder staan ook endpoints voor dagelijkse uitgaven, trends en andere overzichten.',
     },
     // Address Book page
     addressBook: {
       title: 'Adresboek',
-      subtitle:
-        'Beheer contacten en tegenpartijen uit je transacties. Koppel automatisch transacties aan contacten, schoon namen op en beheer gedeelde IBANs.',
-      overviewTitle: '📒 Wat is het adresboek?',
+      subtitle: 'Beheer de mensen en bedrijven in je transacties.',
+      overviewTitle: 'Wat is het adresboek?',
       overviewText:
-        'Het adresboek haalt automatisch tegenpartijen uit je transacties op basis van IBAN en naam. Het helpt je bij het organiseren van contacten, opschonen van rommelige banknamen en bijhouden van uitgaven per handelaar.',
-      endpointsTitle: 'Adresboek endpoints',
+        'Een contact brengt de IBANs en namen van één tegenpartij samen. Zo krijg je nette namen en totalen per persoon of bedrijf.',
       listTitle: 'Contacten ophalen',
-      listText:
-        'Haal alle contacten op met transactiestatistieken. Ondersteunt filteren en sorteren.',
+      listText: 'Haal alle contacten op met hun transactietotalen:',
+      objectTitle: 'Het contactobject',
       createTitle: 'Contact aanmaken',
       createText:
-        'Handmatig een nieuw adresboekcontact aanmaken. Transacties worden automatisch gekoppeld.',
-      cleanupRulesTitle: 'Naam opschoonregels',
+        'Voeg zelf een contact toe. Bestaande transacties met deze IBAN worden eraan gekoppeld:',
+      cleanupRulesTitle: 'Opschoonregels voor namen',
       cleanupRulesText:
-        'Maak regels om automatisch rommelige banknamen op te schonen. Regels kunnen letterlijke tekst of regex patronen gebruiken.',
+        'Een opschoonregel haalt een stuk tekst uit banknamen, zoals "via Mollie". Het patroon is letterlijke tekst, geen reguliere expressie:',
       sharedIbansTitle: 'Gedeelde IBANs (betalingsverwerkers)',
       sharedIbansText:
-        'Sommige IBANs worden gedeeld door meerdere handelaren (zoals iDEAL of PayPal). Markeer deze als gedeeld om contact-tracking op handelaarsniveau mogelijk te maken.',
+        "Sommige IBANs worden door veel verschillende winkels gebruikt. Markeer zo'n IBAN als gedeeld om de winkels uit elkaar te houden:",
       sharedIbansNote: 'Waarom gedeelde IBANs?',
       sharedIbansExplanation:
-        'Betalingsverwerkers zoals iDEAL, Mollie en PayPal gebruiken één IBAN voor duizenden verschillende handelaren. Door deze als gedeeld te markeren, volgt Fluxby de werkelijke handelaarsnaam in plaats van alleen de IBAN.',
-      mergeTitle: 'Contacten samenvoegen & splitsen',
+        'Betalingsverwerkers zoals Mollie en PayPal gebruiken één IBAN voor veel winkels. Bij een gedeelde IBAN kijkt Fluxby ook naar de naam van de winkel.',
+      mergeTitle: 'Contacten samenvoegen en splitsen',
       mergeText:
-        'Combineer dubbele contacten of splits contacten die meerdere handelaren vertegenwoordigen.',
-      multiIbanTitle: 'Multi-IBAN contacten',
+        'Voeg twee of meer contacten samen tot één. Een verkeerde combinatie haal je uit elkaar met POST /api/addressbook/split.',
+      multiIbanTitle: 'Contacten met meerdere IBANs',
       multiIbanText:
-        'Sommige contacten (zoals grote bedrijven) kunnen meerdere IBANs hebben. Je kunt extra IBANs aan één contact koppelen.',
-      objectTitle: 'Het contact object',
-      endpoints: {
-        list: 'Lijst alle contacten met transactie statistieken',
-        create: 'Maak nieuw contact',
-        get: 'Haal contact op met ID',
-        update: 'Update contact',
-        delete: 'Contacten verwijderen',
-      },
-      params: {
-        search: 'Zoek op naam of IBAN',
-        sortBy:
-          'Sorteer veld: name, transactionCount, totalExpenses, lastTransactionDate',
-        sortOrder: 'Sorteer richting: asc of desc',
-      },
-      cleanupEndpoints: {
-        list: 'Lijst alle opschoon regels',
-        create: 'Maak opschoon regel',
-        delete: 'Verwijder opschoon regel',
-        apply: 'Pas alle regels toe op contacten',
-      },
-      sharedEndpoints: {
-        list: 'Lijst alle gedeelde IBANs',
-        create: 'Voeg gedeelde IBAN toe',
-        delete: 'Verwijder gedeelde IBAN',
-        detect: 'Auto-detecteer gedeelde IBANs',
-      },
-      sharedIbanExampleTitle: 'Een gedeelde IBAN toevoegen',
-      mergeEndpoints: {
-        merge: 'Voeg contacten samen tot één',
-        duplicates: 'Auto-detecteer en voeg duplicaten samen',
-        split: 'Splits contact in meerdere',
-      },
-      ibanEndpoints: {
-        list: 'Lijst IBANs voor contact',
-        add: 'Voeg IBAN toe aan contact',
-        remove: 'Verwijder IBAN van contact',
-      },
+        'Grote bedrijven gebruiken vaak meerdere IBANs. Voeg extra IBANs toe aan één contact:',
       fields: {
         id: 'Unieke identifier',
         iban: 'Primaire IBAN',
-        name: 'Weergavenaam (kan opgeschoond zijn)',
-        originalName: 'Originele banknaam (voor gedeelde IBANs)',
+        ibans: 'Alle IBANs van het contact',
+        name: 'Weergavenaam',
+        originalName: 'Naam zoals de bank die gebruikt, bij gedeelde IBANs',
         description: 'Optionele beschrijving',
-        notes: 'Gebruiker notities',
+        notes: 'Je notities',
         transactionCount: 'Aantal gekoppelde transacties',
-        totalIncome: 'Totaal inkomsten van dit contact',
-        totalExpenses: 'Totaal uitgaven aan dit contact',
-        netAmount: 'Netto bedrag (inkomsten - uitgaven)',
-        lastTransactionDate: 'Datum van meest recente transactie',
+        totalIncome: 'Totaal ontvangen van dit contact',
+        totalExpenses: 'Totaal betaald aan dit contact',
+        netAmount: 'Ontvangen min betaald',
+        lastTransactionDate: 'Datum van de meest recente transactie',
       },
     },
     // Import page
     import: {
       title: 'Import',
-      subtitle:
-        'Importeer banktransacties vanuit CSV-bestanden. Ondersteunt momenteel ING bankformaat met automatische accountdetectie en duplicaatpreventie.',
-      csvTitle: 'CSV importeren',
+      subtitle: 'Voeg transacties toe vanuit een bestand van je bank.',
+      csvTitle: 'Een ING-bestand importeren',
       csvText:
-        'Upload en importeer een CSV-bestand met banktransacties. Het systeem detecteert automatisch accounts, voorkomt duplicaten, past categorieregels toe en schoont tegenpartijnamen op met je opschoonregels.',
-      formData: 'Form Data',
-      fileDesc: 'CSV-bestand (max 10MB)',
-      bankDesc:
-        "Banktype (standaard: 'ing'). Momenteel wordt alleen 'ing' ondersteund.",
-      previewTitle: 'CSV voorvertoning',
+        'Upload een CSV-bestand van ING. Fluxby vindt of maakt de rekeningen, slaat transacties over die je al hebt, past je categorie- en opschoonregels toe en zet nieuwe tegenpartijen in het adresboek.',
+      formData: 'Form data',
+      fileDesc: 'CSV-bestand (maximaal 10 MB)',
+      bankDesc: 'Alleen ing wordt hier ondersteund (standaard: ing)',
+      otherBanksTitle: 'Importeren van een andere bank',
+      otherBanksText:
+        'Stuur bij andere banken het bestand eerst naar generic/parse. Je krijgt dan de kolommen en voorbeeldrijen. Stuur het daarna naar generic/import met een mapping die aangeeft in welke kolommen de datum, het bedrag en de omschrijving staan. Voeg accountId toe om de rekening te kiezen.',
+      previewTitle: 'Een ING-bestand vooraf bekijken',
       previewText:
-        'Bekijk een CSV-bestand voordat je importeert. Toont gedetecteerde accounts, datumbereik en voorbeeldtransacties.',
+        'Bekijk welke rekeningen en transacties een bestand bevat, zonder iets op te slaan:',
       historyTitle: 'Importgeschiedenis',
       historyText:
-        'Haal een lijst op van alle eerdere imports met hun status en transactieaantallen.',
-      tipTitle: 'Tip',
+        'Haal eerdere imports op met het aantal toegevoegde en overgeslagen transacties:',
+      tipTitle: 'Veilig te herhalen',
       tipText:
-        'Het importsysteem past automatisch je categorieregels toe om transacties te categoriseren, past naam-opschoonregels toe om tegenpartijnamen op te schonen en voegt nieuwe contacten toe aan je adresboek.',
+        'Je kunt overlappende bestanden importeren. Transacties die al bestaan worden overgeslagen.',
     },
     // Data management page
     data: {
@@ -1381,10 +1208,11 @@ export const nl: LandingTranslationKeys = {
         'Download de complete OpenAPI 3.0 specificatie voor de Fluxby API.',
       download: 'Download JSON',
       copy: 'Kopieer naar klembord',
-      openInSwagger: 'Open in Swagger UI',
+      openInSwagger: 'Open Swagger Editor',
       howToUse: 'Hoe te gebruiken',
       withSwagger: 'Met Swagger UI',
-      swaggerStep1: 'Ga naar /api/docs in je browser',
+      swaggerStep1:
+        'Start de API met npm run dev:api en open http://localhost:3001/api/docs',
       swaggerStep2: 'Bekijk alle beschikbare endpoints',
       swaggerStep3: 'Test endpoints direct in de browser',
       swaggerStep4: 'Bekijk request/response voorbeelden',
@@ -1422,6 +1250,7 @@ export const nl: LandingTranslationKeys = {
       tableDescription: 'Beschrijving',
       yes: 'Ja',
       no: 'Nee',
+      allEndpoints: 'Alle endpoints',
     },
   },
   helpCenter: {
@@ -1456,10 +1285,8 @@ export const nl: LandingTranslationKeys = {
     devNav: {
       gettingStarted: 'Aan de slag',
       introduction: 'Introductie',
-      apiKeys: 'API Keys',
       apiReference: 'API Referentie',
       endpoints: 'Endpoints',
-      webhooks: 'Webhooks',
       resources: 'Resources',
       swagger: 'Swagger Docs',
       devDocs: 'Developer Docs',
@@ -1475,7 +1302,7 @@ export const nl: LandingTranslationKeys = {
       userItem3: 'Begrijp je privacy',
       devHubTitle: 'Developer Hub',
       devHubDesc:
-        'Bouw integraties met de Fluxby API. Toegang tot documentatie, endpoints en webhooks.',
+        'Bouw integraties met de Fluxby API. Vind uitleg, voorbeelden en alle endpoints.',
       getStarted: 'Aan de slag',
       viewDocs: 'Bekijk documentatie',
       popularArticles: 'Populaire artikelen',
@@ -1519,7 +1346,7 @@ export const nl: LandingTranslationKeys = {
         'Fluxby werkt in je browser zonder installatie, maar je kunt het ook als app installeren voor een betere ervaring.',
       desktopTitle: 'Desktop (Windows, macOS, Linux)',
       desktopText:
-        'Download de native app via de pagina Downloads. Je financiële gegevens worden lokaal opgeslagen; synchronisatie en optionele TypeSafe AI-functies hebben internet nodig.',
+        'Download de native app via de pagina Downloads. Blokkeert macOS de eerste start, open dan Systeeminstellingen > Privacy en beveiliging en klik op Open toch. Je financiële gegevens worden lokaal opgeslagen; synchronisatie en optionele TypeSafe AI-functies hebben internet nodig.',
       browserTitle: 'Webbrowser',
       browserText:
         'Fluxby werkt direct in je browser, zonder aparte installatie. In ondersteunde browsers kun je de webapp ook als PWA op je beginscherm installeren. Je gegevens worden lokaal in die browser opgeslagen.',
@@ -1528,7 +1355,7 @@ export const nl: LandingTranslationKeys = {
         'Fluxby kan als Progressive Web App (PWA) worden geïnstalleerd op je iPhone of iPad. Dit geeft je een app-achtige ervaring met een beginscherm icoon.',
       iosStep1Title: 'Open in Safari',
       iosStep1Text:
-        'Open Fluxby in Safari (niet Chrome of een andere browser). Safari is vereist voor PWA installatie op iOS.',
+        'Open Fluxby in Safari. Deze stappen gelden voor Safari; andere browsers kunnen Zet op beginscherm in hun eigen deelmenu hebben.',
       iosStep2Title: 'Tik op de Deel knop',
       iosStep2Text:
         'Tik op de Deel knop onderaan Safari (het vierkant met een pijl omhoog).',
@@ -1613,7 +1440,7 @@ export const nl: LandingTranslationKeys = {
         'Fluxby zoekt in je transacties naar terugkerende betalingen, zoals streamingdiensten en vaste lasten. Bevestig zelf welke gevonden patronen je als abonnement wilt volgen.',
       detectionTitle: 'Hoe werkt automatische detectie?',
       detectionText:
-        'Na een import controleert Fluxby op wekelijkse, maandelijkse, kwartaal- en jaarpatronen. Je kunt de detectie ook zelf starten op de pagina Abonnementen. Beoordeel de resultaten, want niet elk patroon is een abonnement.',
+        'Na een import controleert Fluxby op wekelijkse, tweewekelijkse, maandelijkse, kwartaal- en jaarpatronen. Voor een patroon zijn minstens 6 betalingen over minstens 6 maanden nodig, dus een nieuw abonnement verschijnt later; je kunt het ook zelf toevoegen via Transacties controleren. Je kunt de detectie ook zelf starten op de pagina Abonnementen. Beoordeel de resultaten, want niet elk patroon is een abonnement.',
       jevReviewTitle: 'Gewijzigde betalingen controleren met Jev',
       jevReviewText:
         'Als je TypeSafe hebt ingesteld, kan Jev matches voorstellen wanneer de naam, IBAN of het bedrag van een terugkerende betaling verandert. Beoordeel en bevestig elke match zelf; Jev wijzigt abonnementen niet automatisch.',
@@ -1795,7 +1622,7 @@ export const nl: LandingTranslationKeys = {
     termsTitle: 'Gebruiksvoorwaarden',
     privacy: {
       lastUpdated: 'Laatst bijgewerkt:',
-      lastUpdatedDate: '7 oktober 2026',
+      lastUpdatedDate: '22 december 2026',
       introTitle: '1. Introductie',
       introText:
         'Dit Privacybeleid beschrijft hoe Fluxby ("wij", "ons" of "de App") met jouw gegevens omgaat.',
@@ -1846,7 +1673,7 @@ export const nl: LandingTranslationKeys = {
       thirdPartyText:
         'De App integreert niet met third-party analytics of advertentienetwerken.',
       thirdPartyOS:
-        'De App draait echter op een besturingssysteem (iOS of Android) dat mogelijk gebruiksstatistieken verzamelt onafhankelijk van onze App. Raadpleeg het privacybeleid van Apple of Google over hoe zij app-gebruiksgegevens verwerken.',
+        'Je browser of besturingssysteem kan echter onafhankelijk van onze App gebruiksstatistieken verzamelen. Raadpleeg daarvoor het privacybeleid van de maker, zoals Apple, Google, Microsoft of Mozilla.',
       changesTitle: '7. Wijzigingen in Dit Beleid',
       changesText:
         'We kunnen dit Privacybeleid van tijd tot tijd bijwerken. Aangezien we geen e-mailadressen verzamelen, kunnen we je niet direct informeren over wijzigingen. Je wordt geadviseerd deze pagina periodiek te bekijken voor eventuele wijzigingen.',
@@ -2089,8 +1916,7 @@ export const nl: LandingTranslationKeys = {
       mac: {
         name: 'macOS',
         description: 'Native ervaring voor Apple Silicon & Intel Macs.',
-        aarchLabel: 'Apple Silicon',
-        x64Label: 'Intel',
+        universalLabel: 'Apple Silicon en Intel',
       },
       windows: {
         name: 'Windows',
@@ -2139,6 +1965,22 @@ export const nl: LandingTranslationKeys = {
     updatesPage: {
       intro:
         'Bekijk wat er nieuw is in Fluxby. Hier vind je alle updates en nieuwe features.',
+      v1170Date: '22 december 2026',
+      v1170Title: 'Release 1.17.0',
+      v1170Description:
+        'Kloppende uitleg, werkende downloads en netter opruimen als je iets verwijdert.',
+      v1170F1Title: 'Verwijderen ruimt alles op',
+      v1170F1Desc:
+        'Verwijder je een rekening, dan verdwijnen de transacties ervan nu echt mee. Verwijder je een categorie, dan verdwijnen ook de regels en budgetten; de transacties worden ongecategoriseerd.',
+      v1170F2Title: 'Downloads voor Mac en Fedora werken weer',
+      v1170F2Desc:
+        'De knoppen voor macOS en het RPM-pakket op de website wezen naar bestanden die niet bestonden. Voor de Mac is er nu één bestand voor alle modellen.',
+      v1170F3Title: 'Bijgewerkte handleidingen',
+      v1170F3Desc:
+        'Alle uitleg op de website is nagelopen en klopt weer met de app. Zoekmachines en AI-assistenten vinden de pagina’s nu ook beter.',
+      v1170F4Title: 'Ontwikkelaars-API hersteld',
+      v1170F4Desc:
+        'Alle onderdelen van de API werken nu ook met een nieuwe database, en elk voorbeeld in de documentatie is getest.',
       v1161Date: '22 december 2026',
       v1161Title: 'Release 1.16.1',
       v1161Description:
@@ -2910,7 +2752,7 @@ Object.assign(nl, {
         'Wanneer je zelf een transactie categoriseert, kan Fluxby aanbieden om daar een regel van te maken. Dat bespaart tijd bij volgende imports.',
       deleteTitle: 'Een categorie verwijderen',
       deleteText:
-        'Bij het verwijderen kun je de bijbehorende transacties naar een andere categorie verplaatsen of ongecategoriseerd laten. Standaardcategorieën kun je niet verwijderen.',
+        'Met een categorie verwijder je ook de regels en budgetten ervan. De transacties worden ongecategoriseerd en subcategorieën worden hoofdcategorieën. Wil je alles naar een andere categorie verplaatsen, archiveer de categorie dan bij Categorieplanning en kies een vervanger.',
     },
     accounts: {
       title: 'Rekeningen beheren',
@@ -3375,7 +3217,7 @@ Object.assign(nl, {
         ],
         [
           'Interne referentie: docs/TYPESAFE-INTEGRATION.md',
-          'https://github.com/fluxby-app/fluxby/blob/main/docs/TYPESAFE-INTEGRATION.md',
+          'https://github.com/houke/fluxby/blob/main/docs/TYPESAFE-INTEGRATION.md',
         ],
       ],
     },
@@ -3391,14 +3233,14 @@ Object.assign(nl, {
         desktopTitle: 'Desktop (Tauri)',
         desktopFeatures: [
           'Native prestaties',
-          'Integratie met het systeemvak',
-          'Native back-ups',
+          'Automatische back-up vóór een update',
+          'Bijwerken vanuit de app',
         ],
         headlessTitle: 'Headless (API)',
         headlessFeatures: [
           'REST API',
           'Swagger-documentatie',
-          'Integratie met Zapier/n8n',
+          'Werkt met elk hulpmiddel dat HTTP kan aanroepen',
         ],
         noteTitle: 'Let op',
         autoLockLabels: ['Web:', 'Desktop:', 'Inactiviteit:'],
@@ -3490,8 +3332,7 @@ Object.assign(nl, {
       selectAllDesc:
         'Gebruik Alles selecteren in de actiebalk om alle zichtbare transacties te selecteren.',
       deselectAll: 'Selectie opheffen',
-      deselectAllDesc:
-        'Klik op Annuleren of druk op Escape om de selectiemodus te verlaten.',
+      deselectAllDesc: 'Klik op Annuleren om de selectiemodus te verlaten.',
       deletingTitle: 'Geselecteerde transacties verwijderen',
       deletingText: 'Verwijder geselecteerde transacties als volgt:',
       deleteStep1: 'Klik onderin de actiebalk op Verwijderen',
