@@ -10,9 +10,9 @@ on:
       - 'packages/**'
       - 'package.json'
       - 'package-lock.json'
-      - 'scripts/build-pages.mjs'
-      - 'scripts/generate-api.ts'
-      - 'eslint.config.js'
+      - 'apps/api/src/routes/**'
+      - 'scripts/**'
+      - 'tsconfig.base.json'
       - 'CNAME'
       - '.github/workflows/deploy-pages.yml'
   pull_request:
@@ -24,19 +24,23 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: 'pages'
+  # Pull requests only build. Sharing the deployment queue made GitHub cancel
+  # their queued runs, which left the required "Build Pages site" check missing.
+  group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.ref) || 'pages' }}
   # IMPORTANT: Don't cancel in-progress deployments to prevent showing README
   # during the transition. Wait for current deployment to finish instead.
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     name: Build Pages site
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: read
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -54,20 +58,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build packages
-        run: npm run build:packages
-
-      - name: Lint check
-        run: npm run lint
-        continue-on-error: false
-
-      - name: Type check landing page
-        run: npm run typecheck -w apps/landing
-        continue-on-error: false
-
       - name: Check localization and release note parsing
         run: npm run test:run -- tests/shared/localization.test.ts tests/web/release-notes-parser.test.ts
 
+      # Builds the packages and typechecks both apps. Lint runs in the PR check.
       - name: Build GitHub Pages site
         run: npm run build:pages
         # No VITE_BASE_URL needed - custom domain (fluxby.app) serves from root /
@@ -82,6 +76,10 @@ jobs:
 
   deploy:
     if: github.event_name != 'pull_request'
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
