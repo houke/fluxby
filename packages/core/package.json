@@ -1,6 +1,6 @@
 {
   "name": "@fluxby/core",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "private": true,
   "description": "Peer-to-peer device pairing and encrypted sync transport for Fluxby",
   "type": "module",

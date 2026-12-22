@@ -1,5 +1,141 @@
 # Changelog
 
+## v1.16.0
+
+**Release Date:** 2026-12-22
+
+### Features
+
+- **database:** encrypt the desktop database
+- **web:** lock automatically after inactivity
+- **sync:** bind the pairing code to the session keys
+- **sync:** reconnect paired devices automatically after restarts
+- **sync:** connect to the PeerJS signalling server only when sync is used
+- **onboarding:** explain new features in Dutch and English
+- **settings:** organize preferences into a topic overview
+- **web:** add permissioned WebMCP tools and documentation
+- **web:** add subtle app transitions and Node 24 test support
+- **app:** deliver app review safety, financial workflows, and quality improvements
+
+### Bug Fixes
+
+- **security:** keep the database key safe during password changes
+- **database:** report the real async methods of the encryption layer
+- **web:** keep the import worker free of React and restore the E2E database hook
+- **api:** keep profiles separated when reading and changing single items
+- **import:** reject impossible dates and stop shifting US dates by a day
+- **database:** never delete the desktop database when it fails to open
+- **tauri:** back up the database before installing an update
+- **sync:** show real connection events in the sync debug panel
+- **web:** ask the browser to keep the database
+- **tauri:** make the desktop menu bar work
+- **web:** reset filters to the current month after a month change
+- **security:** address CodeQL alerts on backup regex, pairing code and CSP test
+- **sync:** show a fresh pairing code after a used or expiring one
+- **web:** close branch review gaps in profile lifecycle, planning and review
+- **security:** allow configured Sentry host in CSP; drop Tauri devtools flag
+- **deps:** resolve npm security audit vulnerabilities
+- **web:** display app dates as dd-mm-yyyy
+- **web:** smooth page navigation transitions
+- **web:** move account freshness below dashboard KPIs
+- **settings:** restore dialog backgrounds and flatten delete card
+- **web:** simplify password setup screen
+- **app:** complete branch review and harden profile sync
+- **web:** align documentation, translations and motion
+- **app:** complete Dutch workflow review and unify UI
+
+### Performance Improvements
+
+- **web:** load only the active language's translations
+- **app:** complete browser performance review
+
+### Documentation
+
+- **tauri:** describe the encrypted desktop database
+
+### CI/CD
+
+- **e2e:** build the shared package before running the browser tests
+- **release:** remove the unreachable manual path
+- speed up desktop builds and close a false green in required checks
+- stop cancelled Pages builds from blocking pull requests
+- split E2E tests into four shards
+- audit dependencies without failing unrelated pull requests
+
+### Tests
+
+- **web:** give the dashboard render test room on busy runners
+- raise coverage thresholds to just below the current level
+- **web:** give the 50k row sync test room on shared CI runners
+- **e2e:** make the Dutch import workflow independent of the calendar
+- **web:** give heavy fluxby animation tests a longer timeout
+- **e2e:** stabilize review flow and WebKit teardown
+- **e2e:** fix stale WebMCP count, toolbar overlap and nav contrast flake
+- **e2e:** wait for onboarding overlays before navigation
+- **e2e:** wait for app setup controls before onboarding
+- **e2e:** allow time for encrypted demo setup
+
+### Build System
+
+- **deps:** drop the unused Tauri dialog package
+- **deps:** match workspace dependencies with actual imports
+- **api:** generate the OpenAPI spec in a stable order
+- **deps:** resolve all npm audit findings and the Dependabot override conflict
+
+### Code Refactoring
+
+- remove unused helpers, schemas and filter component
+- **packages:** remove unused prototype modules
+- **transactions:** consolidate actions and remove saved filters
+- **web:** remove start choice remnants
+- **web:** remove retired transaction tools
+
+### Chores
+
+- **web:** remove the abandoned transactions UI and unused components
+- **deps:** bump papaparse from 5.7.0 to 5.7.2
+- **deps:** bump ip-address from 10.7.2 to 10.7.8
+- **deps:** bump vite from 7.3.7 to 7.3.8
+- **deps:** bump the dev-dependencies group across 1 directory with 12 updates
+- **deps:** bump the production-dependencies group across 1 directory with 31 updates
+- **deps:** bump cross-spawn from 7.0.6 to 7.1.2
+- **deps:** bump cookie
+- **deps:** bump tauri-plugin-shell from 2.5.0 to 2.6.0 in /apps/tauri
+- **deps:** bump tauri-plugin-dialog from 2.8.3 to 2.8.4 in /apps/tauri
+- **deps:** bump tauri-plugin-updater in /apps/tauri
+- **deps:** bump body-parser from 2.3.0 to 2.4.0
+- **deps:** bump fast-uri from 3.1.8 to 3.1.9
+- **deps:** bump multer from 2.4.0 to 2.5.0
+- **deps:** bump tauri-build from 2.7.1 to 2.7.2 in /apps/tauri
+- **deps:** bump tauri-plugin-shell, serde_json and rustls in /apps/tauri
+- **deps:** bump the production-dependencies group with 26 updates
+- **deps:** bump the dev-dependencies group with 10 updates
+- **deps:** bump tauri-plugin-fs from 2.6.0 to 2.7.1 in /apps/tauri
+- **deps:** bump tauri-plugin-dialog from 2.8.1 to 2.8.3 in /apps/tauri
+- **claude:** add project skills for verification and bundle audits
+- **deps:** bump the production-dependencies group with 20 updates
+- **deps:** bump the dev-dependencies group with 4 updates
+- **deps:** bump tauri-plugin-updater in /apps/tauri
+- **deps:** bump tauri from 2.12.1 to 2.12.2 in /apps/tauri
+- **deps:** bump tauri-plugin-shell from 2.3.6 to 2.4.1 in /apps/tauri
+- **deps:** bump tauri-plugin-process in /apps/tauri
+- **deps:** bump the production-dependencies group across 1 directory with 13 updates
+- **deps:** bump the dev-dependencies group with 4 updates
+- **deps:** bump tauri from 2.11.5 to 2.12.1 in /apps/tauri
+- **deps:** bump tauri-plugin-fs from 2.5.2 to 2.6.0 in /apps/tauri
+- **deps:** bump tauri-plugin-dialog from 2.7.3 to 2.8.1 in /apps/tauri
+- **deps:** bump rustls from 0.23.40 to 0.23.45 in /apps/tauri
+- **deps:** bump reqwest from 0.13.4 to 0.13.5 in /apps/tauri
+
+### Styles
+
+- **test:** format csp-hashes test
+
+### Other Changes
+
+- loads of improvements by astra
+- update agents.md
+
 ## v1.15.0
 
 **Release Date:** 2026-10-01
