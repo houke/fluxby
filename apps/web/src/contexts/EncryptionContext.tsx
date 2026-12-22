@@ -29,6 +29,7 @@ import {
   deleteFromOPFSWithCache,
   isSettingsCacheInitialized,
   readFromOPFS,
+  existsInOPFS,
   generateMasterKey,
   wrapMasterKey,
   unwrapMasterKey,
@@ -254,10 +255,10 @@ export function EncryptionProvider({ children }: EncryptionProviderProps) {
     const wrapped = await wrapMasterKey(masterKeyBytes, password);
     const wrappedSerialized = serializeWrappedKey(wrapped);
 
-    // 4. Store in OPFS
-    await writeToOPFSWithCache(PASSWORD_HASH_KEY, hash);
-    await writeToOPFSWithCache(PASSWORD_SALT_KEY, salt);
+    // 4. Store in OPFS. The hash turns protection on, so it comes last.
     await writeToOPFSWithCache(WRAPPED_KEY_KEY, wrappedSerialized);
+    await writeToOPFSWithCache(PASSWORD_SALT_KEY, salt);
+    await writeToOPFSWithCache(PASSWORD_HASH_KEY, hash);
 
     // 5. Update state
     setPasswordHash(hash);
@@ -275,6 +276,30 @@ export function EncryptionProvider({ children }: EncryptionProviderProps) {
       }
 
       try {
+        // The wrapped key only opens with the right password, so it decides.
+        // The separate hash can be one step behind if the app stopped during
+        // a password change; repair it instead of locking the user out.
+        if (wrappedKeyData) {
+          const masterKeyBytes = await unwrapMasterKey(
+            deserializeWrappedKey(wrappedKeyData),
+            password
+          );
+          const { hash } = await hashPassword(
+            password,
+            hexToUint8Array(passwordSalt)
+          );
+          if (hash !== passwordHash) {
+            const repaired = await hashPassword(password);
+            await writeToOPFSWithCache(PASSWORD_SALT_KEY, repaired.salt);
+            await writeToOPFSWithCache(PASSWORD_HASH_KEY, repaired.hash);
+            setPasswordSalt(repaired.salt);
+            setPasswordHash(repaired.hash);
+          }
+          setEncryptionKey(masterKeyBytes);
+          setIsUnlocked(true);
+          return true;
+        }
+
         // Verify password hash
         const salt = hexToUint8Array(passwordSalt);
         const { hash } = await hashPassword(password, salt);
@@ -283,13 +308,13 @@ export function EncryptionProvider({ children }: EncryptionProviderProps) {
           return false;
         }
 
-        // Unwrap the master key
-        if (wrappedKeyData) {
-          // Normal flow: unwrap the master key with password
-          const wrapped = deserializeWrappedKey(wrappedKeyData);
-          const masterKeyBytes = await unwrapMasterKey(wrapped, password);
-          setEncryptionKey(masterKeyBytes);
-        } else if (legacyEncryptionSalt) {
+        // A new key would make encrypted data unreadable for good. Only create
+        // one when no key was ever stored, not when reading it failed.
+        if (await existsInOPFS(WRAPPED_KEY_KEY)) {
+          throw new Error('The stored database key could not be read');
+        }
+
+        if (legacyEncryptionSalt) {
           // Legacy migration: user has old password-derived key architecture
           // Generate new master key and wrap it with current password
           console.warn(
@@ -363,9 +388,10 @@ export function EncryptionProvider({ children }: EncryptionProviderProps) {
         const newWrappedSerialized = serializeWrappedKey(newWrapped);
 
         // 4. Store updated password hash and wrapped key
-        await writeToOPFSWithCache(PASSWORD_HASH_KEY, newHash);
-        await writeToOPFSWithCache(PASSWORD_SALT_KEY, newSalt);
+        // The key comes first: unlock() repairs the other two if needed.
         await writeToOPFSWithCache(WRAPPED_KEY_KEY, newWrappedSerialized);
+        await writeToOPFSWithCache(PASSWORD_SALT_KEY, newSalt);
+        await writeToOPFSWithCache(PASSWORD_HASH_KEY, newHash);
 
         // 5. Update state (master key stays the same!)
         setPasswordHash(newHash);
@@ -375,10 +401,16 @@ export function EncryptionProvider({ children }: EncryptionProviderProps) {
 
         return true;
       } catch {
+        // The caller reports a failure, so the old password must keep working.
+        if (wrappedKeyData) {
+          await writeToOPFSWithCache(WRAPPED_KEY_KEY, wrappedKeyData).catch(
+            () => undefined
+          );
+        }
         return false;
       }
     },
-    [passwordHash, passwordSalt, encryptionKey]
+    [passwordHash, passwordSalt, encryptionKey, wrappedKeyData]
   );
 
   // Verify password
