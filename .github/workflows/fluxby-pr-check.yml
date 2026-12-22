@@ -6,6 +6,9 @@ on:
   push:
     branches: [main, develop]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -15,6 +18,7 @@ jobs:
   lint-test:
     name: Lint, Typecheck & Test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -28,12 +32,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build packages (required for typecheck)
-        run: npm run build:packages
-
       - name: Lint
         run: npm run lint
 
+      # Builds the packages first; their declarations feed the app typechecks.
       - name: Type check
         run: npm run typecheck
 
@@ -52,6 +54,10 @@ jobs:
   changes:
     name: Detect Changes
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       tauri: ${{ steps.filter.outputs.tauri }}
     steps:
@@ -67,6 +73,7 @@ jobs:
               - 'apps/tauri/**'
               - 'apps/web/**'
               - 'packages/**'
+              - 'package-lock.json'
               - '.github/workflows/fluxby-release.yml'
               - '.github/workflows/fluxby-pr-check.yml'
 
@@ -81,6 +88,7 @@ jobs:
         platform: [macos-latest, ubuntu-22.04, windows-latest]
 
     runs-on: ${{ matrix.platform }}
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -96,6 +104,11 @@ jobs:
         with:
           toolchain: stable
 
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/tauri
+
       - name: Install Linux dependencies
         if: matrix.platform == 'ubuntu-22.04'
         run: |
@@ -110,16 +123,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build packages
-        run: npm run build:packages
-
-      - name: Build web app
-        run: npm run build:web
-
-      - name: Check Rust compilation
-        working-directory: apps/tauri
-        run: cargo check
-
+      # beforeBuildCommand builds the packages and web app, and the build itself
+      # compiles the Rust code, so neither needs a separate step.
       - name: Build Tauri app (debug)
         working-directory: apps/tauri
         run: npx tauri build --debug --config tauri.debug.conf.json
@@ -133,10 +138,13 @@ jobs:
       - name: Verify required jobs
         env:
           LINT_TEST_RESULT: ${{ needs.lint-test.result }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
           TAURI_CHANGED: ${{ needs.changes.outputs.tauri }}
           TAURI_BUILD_RESULT: ${{ needs.tauri-build.result }}
         run: |
           test "$LINT_TEST_RESULT" = "success"
+          # Without this, a failed detection would skip the Tauri build and pass.
+          test "$CHANGES_RESULT" = "success"
           if [ "$TAURI_CHANGED" = "true" ]; then
             test "$TAURI_BUILD_RESULT" = "success"
           fi
