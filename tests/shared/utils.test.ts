@@ -8,6 +8,7 @@ import {
   formatDate,
   formatDateISO,
   formatUTCDateISO,
+  parseImportDate,
   parseINGDate,
   parseDateOnly,
   formatPercentage,
@@ -375,6 +376,35 @@ describe('areValidUUIDs', () => {
       false
     );
     expect(areValidUUIDs(null as never)).toBe(false);
+  });
+});
+
+describe('parseImportDate', () => {
+  it.each([
+    ['20241231', '2024-12-31'],
+    ['2024-2-9', '2024-02-09'],
+    ['31-12-2024', '2024-12-31'],
+    [' 1/2/2024 ', '2024-02-01'],
+    ['29-02-2024', '2024-02-29'],
+  ])('parses %s', (value, expected) => {
+    expect(parseImportDate(value)).toBe(expected);
+  });
+
+  it('reads month-first dates without shifting the day', () => {
+    expect(parseImportDate('12/31/2024', 'mdy')).toBe('2024-12-31');
+    expect(parseImportDate('01/02/2024', 'mdy')).toBe('2024-01-02');
+  });
+
+  it.each([
+    '31-02-2024',
+    '29-02-2023',
+    '99999999',
+    '12/31/2024',
+    'x',
+    '',
+    null,
+  ])('rejects %s', (value) => {
+    expect(parseImportDate(value)).toBeNull();
   });
 });
 

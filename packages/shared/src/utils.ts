@@ -56,6 +56,40 @@ export function formatDateISO(date: Date | string): string {
   return `${year}-${month}-${day}`;
 }
 
+/**
+ * Parse a date from a bank export (YYYYMMDD, YYYY-MM-DD or DD-MM-YYYY, with
+ * dashes or slashes) to YYYY-MM-DD. Dates that do not exist return null, so an
+ * import reports the row instead of storing a shifted date.
+ */
+export function parseImportDate(
+  value: string | undefined | null,
+  slashOrder: 'dmy' | 'mdy' = 'dmy'
+): string | null {
+  const text = value?.trim() ?? '';
+  let parts: string[];
+  let match: RegExpMatchArray | null;
+  if (
+    (match =
+      text.match(/^(\d{4})(\d{2})(\d{2})$/) ??
+      text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/))
+  ) {
+    parts = [match[1], match[2], match[3]];
+  } else if ((match = text.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/))) {
+    const monthFirst = slashOrder === 'mdy' && text.includes('/');
+    parts = monthFirst
+      ? [match[3], match[1], match[2]]
+      : [match[3], match[2], match[1]];
+  } else {
+    return null;
+  }
+
+  const [year, month, day] = parts.map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day)
+    return null;
+  return `${parts[0]}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`;
+}
+
 const DATE_ONLY_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 
