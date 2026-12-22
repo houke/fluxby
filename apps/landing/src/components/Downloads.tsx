@@ -48,14 +48,9 @@ const Downloads = () => {
       description: t.downloads.mac.description,
       downloads: [
         {
-          label: t.downloads.mac.aarchLabel,
-          link: getDownloadLink(`Fluxby_${version}_aarch64.dmg`),
-          type: 'M1/M2/M3/M4',
-        },
-        {
-          label: t.downloads.mac.x64Label,
-          link: getDownloadLink(`Fluxby_${version}_x64.dmg`),
-          type: t.downloads.mac.x64Label,
+          label: t.downloads.mac.universalLabel,
+          link: getDownloadLink(`Fluxby_${version}_universal.dmg`),
+          type: 'DMG',
         },
       ],
     },
@@ -85,17 +80,17 @@ const Downloads = () => {
       downloads: [
         {
           label: t.downloads.linux.appimageLabel,
-          link: getDownloadLink(`fluxby_${version}_amd64.AppImage`),
+          link: getDownloadLink(`Fluxby_${version}_amd64.AppImage`),
           type: 'AppImage',
         },
         {
           label: t.downloads.linux.debLabel,
-          link: getDownloadLink(`fluxby_${version}_amd64.deb`),
+          link: getDownloadLink(`Fluxby_${version}_amd64.deb`),
           type: 'Debian/Ubuntu',
         },
         {
           label: t.downloads.linux.rpmLabel,
-          link: getDownloadLink(`fluxby_${version}_amd64.rpm`),
+          link: getDownloadLink(`Fluxby-${version}-1.x86_64.rpm`),
           type: 'Fedora/RHEL',
         },
       ],

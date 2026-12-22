@@ -85,10 +85,11 @@ jobs:
           | macOS (Universal) | [Fluxby_${VERSION}_universal.dmg](https://github.com/${{ github.repository }}/releases/download/v${VERSION}/Fluxby_${VERSION}_universal.dmg) |
           | Linux (AppImage) | [Fluxby_${VERSION}_amd64.AppImage](https://github.com/${{ github.repository }}/releases/download/v${VERSION}/Fluxby_${VERSION}_amd64.AppImage) |
           | Linux (Debian) | [Fluxby_${VERSION}_amd64.deb](https://github.com/${{ github.repository }}/releases/download/v${VERSION}/Fluxby_${VERSION}_amd64.deb) |
+          | Linux (Fedora/RHEL) | [Fluxby-${VERSION}-1.x86_64.rpm](https://github.com/${{ github.repository }}/releases/download/v${VERSION}/Fluxby-${VERSION}-1.x86_64.rpm) |
 
-          > **macOS (Nederlands):** De app is niet ondertekend met een code signing-certificaat. Open de app de eerste keer via de rechtermuisknop en kies "Open"; bevestig daarna in het venster om Gatekeeper te omzeilen.
+          > **macOS (Nederlands):** De app is niet ondertekend met een code signing-certificaat. Blokkeert macOS de eerste start, open dan Systeeminstellingen > Privacy en beveiliging en klik op "Open toch".
           >
-          > **macOS (English):** The app is not code signed. On first launch, right-click the app and select "Open", then click "Open" in the dialog to bypass Gatekeeper.
+          > **macOS (English):** The app is not code signed. If macOS blocks the first start, open System Settings > Privacy & Security and click "Open Anyway".
           EOF
 
       - name: Create release
