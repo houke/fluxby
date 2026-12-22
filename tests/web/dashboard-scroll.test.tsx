@@ -141,7 +141,12 @@ describe('Dashboard auto-scroll behavior', () => {
     );
 
     // Wait for the heading to appear
-    const heading = await screen.findByText('Income vs Expenses');
+    // Rendering the full dashboard can take over a second on a busy runner
+    const heading = await screen.findByText(
+      'Income vs Expenses',
+      {},
+      { timeout: 10_000 }
+    );
     expect(heading).toBeTruthy();
 
     // Verify the scroll container exists
@@ -150,5 +155,5 @@ describe('Dashboard auto-scroll behavior', () => {
 
     // Verify it has overflow-x-auto class for scrolling
     expect(container.className).toContain('overflow-x-auto');
-  });
+  }, 20_000);
 });
