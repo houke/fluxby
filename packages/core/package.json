@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@fluxby/shared": "*",
-    "papaparse": "^5.7.1",
+    "papaparse": "^5.7.2",
     "peerjs": "^1.5.4"
   },
   "devDependencies": {
