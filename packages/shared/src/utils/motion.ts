@@ -13,6 +13,9 @@ const MOBILE_REGEX = /Android|Pixel|iPhone|iPad|iPod|Mobile/i;
 
 const TABLET_REGEX = /iPad|Tablet/i;
 
+const SOFTWARE_RENDERER_REGEX =
+  /swiftshader|llvmpipe|softpipe|software|basic render/i;
+
 const DEFAULT_TIER: MotionTier = 'full';
 
 const CONNECTION_TYPES_PENALTY = new Set(['slow-2g', '2g']);
@@ -35,7 +38,7 @@ export function isTouchDevice(): boolean {
  *
  * Returns a score from 0-3:
  * - 0: No WebGL support
- * - 1: Basic WebGL support
+ * - 1: Basic WebGL support, or a GPU emulated by the processor
  * - 2: Good GPU (recognized renderer or large texture support)
  * - 3: High-end GPU (WebGL2 + recognized renderer + large textures)
  */
@@ -67,6 +70,10 @@ function getGPUCapabilityScore(): number {
       const renderer = glContext.getParameter(
         debugInfo.UNMASKED_RENDERER_WEBGL
       );
+      // Emulated GPUs report WebGL2 and large textures, like a high-end one.
+      if (SOFTWARE_RENDERER_REGEX.test(renderer)) {
+        return score;
+      }
       // Modern GPUs that can handle full quality animations
       const goodGPUs = /adreno|mali|apple|powervr|nvidia|intel|radeon|geforce/i;
       if (goodGPUs.test(renderer)) {

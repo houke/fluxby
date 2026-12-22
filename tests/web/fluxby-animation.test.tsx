@@ -265,6 +265,23 @@ describe('Fluxby animation workload', () => {
     expect(frames.size).toBe(1);
   }, 30_000);
 
+  it('reuses a bounded fur cycle on a medium desktop while the eyes follow the mouse', () => {
+    motion.touch = false;
+    const { container } = render(<FluxbyWebGL width={240} height={240} />);
+    const main = getMainContext(container);
+    for (let timestamp = 1050; timestamp <= 7000; timestamp += 50) {
+      advanceFrame(timestamp);
+    }
+    expect(contexts.size).toBe(17);
+    const rotation = main.rotate.mock.calls.at(-1)?.[0];
+    fireEvent.mouseMove(window, { clientX: 600, clientY: 200 });
+    for (let timestamp = 7050; timestamp <= 8000; timestamp += 50) {
+      advanceFrame(timestamp);
+    }
+    expect(contexts.size).toBe(17);
+    expect(main.rotate.mock.calls.at(-1)?.[0]).not.toBe(rotation);
+  }, 30_000);
+
   it('reuses a bounded fur cycle on small desktop logos while preserving facial motion', () => {
     motion.tier = 'full';
     motion.touch = false;

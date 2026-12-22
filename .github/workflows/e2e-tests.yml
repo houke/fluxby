@@ -15,9 +15,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The image must match the installed Playwright version exactly.
+  playwright-version:
+    name: Playwright version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Read version from the lockfile
+        id: version
+        run: |
+          version=$(jq -er '.packages["node_modules/@playwright/test"].version' package-lock.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   e2e-shard:
     name: E2E shard ${{ matrix.shard }}/4
     runs-on: ubuntu-latest
+    needs: playwright-version
+    # Contains the browsers and their system packages. Installing those with apt
+    # took up to 20 minutes when the Ubuntu mirror was slow.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-noble
+      options: --ipc=host
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -37,9 +60,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium webkit
-
       # The dev server resolves workspace packages from source, but the tests
       # import app translations in Node, which loads the built shared package.
       - name: Build shared package
@@ -49,6 +69,9 @@ jobs:
         run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
         env:
           CI: true
+          # localhost is both 127.0.0.1 and ::1 in the container. Without this the
+          # app server and the proxy to it can each pick a different one.
+          NODE_OPTIONS: --dns-result-order=ipv4first
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@v7
