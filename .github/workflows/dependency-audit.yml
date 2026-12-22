@@ -1,0 +1,61 @@
+name: Dependency Audit
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    # Weekly on Monday morning, before Dependabot opens its updates
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # A PR only fails on vulnerabilities it introduces. Auditing the whole tree
+  # here made every open PR fail on advisories that another PR was fixing.
+  review:
+    name: Review dependency changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: moderate
+
+  audit:
+    name: NPM Security Audit
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      # Everything is reported; Dependabot opens the matching updates.
+      - name: Report all advisories
+        run: |
+          {
+            echo '## npm audit'
+            echo '```'
+            npm audit --package-lock-only || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Only a serious problem in shipped dependencies should send a failure mail.
+      - name: Fail on high severity in production dependencies
+        run: npm audit --package-lock-only --omit=dev --audit-level=high
