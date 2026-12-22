@@ -681,9 +681,9 @@ export const en: LandingTranslationKeys = {
       invalidProfileTitle: 'Invalid Profile ID',
       invalidProfileText:
         'You get this answer from /api/profiles. Elsewhere, an X-Profile-ID that does not exist gives empty results instead of an error, so check the ID first.',
-      missingFieldsTitle: 'Missing Required Fields',
+      missingFieldsTitle: 'Invalid or missing fields',
       missingFieldsText:
-        'This occurs when required fields are not provided in the request body.',
+        'A required field is missing or a value has the wrong format. The details name each field:',
       resourceNotFoundTitle: 'Resource Not Found',
       resourceNotFoundText:
         'This occurs when trying to access a resource that does not exist.',

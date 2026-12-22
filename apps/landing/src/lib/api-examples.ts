@@ -503,10 +503,10 @@ export const API_EXAMPLES = {
     response: { success: true },
   },
   errorValidation: {
-    comment: 'A request without the required fields',
+    comment: 'A date in the wrong format',
     method: 'POST',
     path: '/api/transactions',
-    body: { accountId: 1 },
+    body: { accountId: 1, date: '15-11-2026', amount: -24.8, type: 'expense' },
     status: 400,
     response: {
       success: false,
@@ -514,8 +514,9 @@ export const API_EXAMPLES = {
       details: [
         {
           field: 'date',
-          message: 'Invalid input: expected string, received undefined',
+          message: 'Date must be in YYYY-MM-DD format',
         },
+        { field: 'date', message: 'Invalid date' },
       ],
     },
   },

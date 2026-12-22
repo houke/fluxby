@@ -920,9 +920,9 @@ export const nl: LandingTranslationKeys = {
       invalidProfileTitle: 'Ongeldig Profiel ID',
       invalidProfileText:
         'Je krijgt dit antwoord van /api/profiles. Op andere plekken geeft een X-Profile-ID die niet bestaat lege resultaten in plaats van een fout, dus controleer het ID eerst.',
-      missingFieldsTitle: 'Verplichte Velden Ontbreken',
+      missingFieldsTitle: 'Ongeldige of ontbrekende velden',
       missingFieldsText:
-        'Dit treedt op wanneer verplichte velden niet zijn opgegeven in de request body.',
+        'Een verplicht veld ontbreekt of een waarde heeft de verkeerde vorm. In details staat om welk veld het gaat:',
       resourceNotFoundTitle: 'Resource Niet Gevonden',
       resourceNotFoundText:
         'Dit treedt op wanneer je een resource probeert te benaderen die niet bestaat.',
