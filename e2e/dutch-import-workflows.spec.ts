@@ -1,11 +1,28 @@
 import { expect, test } from '@playwright/test';
 import { dismissOnboardingTour } from './fixtures';
 
+// Transactions opens on the current month, newest first, 50 rows per page.
+// Fixed dates only pass during that month, and early days can fall behind the
+// random demo data on page two, so rows that must be visible are dated today.
+function dutchDate(daysAgo: number) {
+  const now = new Date();
+  const date = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - daysAgo
+  );
+  return [date.getDate(), date.getMonth() + 1, date.getFullYear()]
+    .map((part) => String(part).padStart(2, '0'))
+    .join('-');
+}
+
 for (const language of ['nl', 'en'] as const) {
   test(`Dutch import profiles, normalized preview and exact batch undo (${language})`, async ({
     page,
   }) => {
     test.setTimeout(120000);
+    const firstDate = dutchDate(1);
+    const secondDate = dutchDate(0);
     const nl = language === 'nl';
     await page.goto('/app/');
     await page
@@ -56,7 +73,7 @@ for (const language of ['nl', 'en'] as const) {
       await expect(page.getByRole('dialog')).toBeVisible();
       await page.locator('[data-onboarding="import-tools"] summary').click();
     };
-    await upload('qa-first.csv', '30-09-2026', 'QA first purchase');
+    await upload('qa-first.csv', firstDate, 'QA first purchase');
     await page
       .getByLabel(nl ? 'Naam importprofiel' : 'Import profile name', {
         exact: true,
@@ -76,7 +93,7 @@ for (const language of ['nl', 'en'] as const) {
     await expect(
       page
         .getByRole('dialog')
-        .getByRole('cell', { name: '30-09-2026', exact: true })
+        .getByRole('cell', { name: firstDate, exact: true })
     ).toBeVisible();
     await expect(page.getByRole('dialog')).toContainText(
       nl ? '12,50' : '12.50'
@@ -101,7 +118,7 @@ for (const language of ['nl', 'en'] as const) {
       .getByRole('button', { name: /^(Close|Sluiten)$/, exact: true })
       .first()
       .click();
-    await upload('qa-second.csv', '01-10-2026', 'QA second purchase', true);
+    await upload('qa-second.csv', secondDate, 'QA second purchase', true);
     await page
       .getByLabel(nl ? 'Opgeslagen importprofiel' : 'Saved import profile', {
         exact: true,
@@ -160,7 +177,7 @@ for (const language of ['nl', 'en'] as const) {
       name: 'qa-debit-credit.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from(
-        'Datum;Af;Bij;Omschrijving;Rekening\n02-10-2026;9,99;;QA debit purchase;NL91ABNA0417164300\n02-10-2026;;20,00;QA credit repayment;NL91ABNA0417164300'
+        `Datum;Af;Bij;Omschrijving;Rekening\n${secondDate};9,99;;QA debit purchase;NL91ABNA0417164300\n${secondDate};;20,00;QA credit repayment;NL91ABNA0417164300`
       ),
     });
     const mappingDialog = page.getByRole('dialog');
