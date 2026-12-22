@@ -76,7 +76,7 @@
     "better-sqlite3@12.11.1": true
   },
   "overrides": {
-    "postcss-selector-parser": "^7.1.6",
+    "postcss-selector-parser": "^7.1.8",
     "concurrently": {
       "shell-quote": "1.12.0"
     },
