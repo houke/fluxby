@@ -1901,6 +1901,22 @@ export const en: LandingTranslationKeys = {
     updatesPage: {
       intro:
         "See what's new in Fluxby. Here you'll find all updates and new features.",
+      v1170Date: 'December 22, 2026',
+      v1170Title: 'Release 1.17.0',
+      v1170Description:
+        'Accurate guides, working downloads and a proper clean-up when you delete something.',
+      v1170F1Title: 'Deleting cleans up properly',
+      v1170F1Desc:
+        'Deleting an account now really deletes its transactions too. Deleting a category also removes its rules and budgets; its transactions become uncategorized.',
+      v1170F2Title: 'Mac and Fedora downloads work again',
+      v1170F2Desc:
+        'The website buttons for macOS and the RPM package pointed to files that did not exist. There is now one Mac file for all models.',
+      v1170F3Title: 'Updated guides',
+      v1170F3Desc:
+        'Every guide on the website has been checked and matches the app again. Search engines and AI assistants can also find the pages more easily.',
+      v1170F4Title: 'Developer API repaired',
+      v1170F4Desc:
+        'Every part of the API now also works with a new database, and every example in the documentation is tested.',
       v1161Date: 'December 22, 2026',
       v1161Title: 'Release 1.16.1',
       v1161Description:

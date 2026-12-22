@@ -4,6 +4,7 @@ import {
   BookOpen,
   Brain,
   Building2,
+  Code,
   Database,
   Download,
   ExternalLink,
@@ -25,6 +26,7 @@ import {
   Sun,
   Tag,
   Target,
+  Trash2,
   TrendingUp,
   Users,
   Wrench,
@@ -37,6 +39,34 @@ const UpdatesContent = () => {
   const updatesPage = t.legal?.updatesPage;
 
   const releases = [
+    {
+      version: '1.17.0',
+      date: updatesPage?.v1170Date,
+      title: updatesPage?.v1170Title,
+      description: updatesPage?.v1170Description,
+      features: [
+        {
+          icon: Trash2,
+          title: updatesPage?.v1170F1Title,
+          description: updatesPage?.v1170F1Desc,
+        },
+        {
+          icon: Download,
+          title: updatesPage?.v1170F2Title,
+          description: updatesPage?.v1170F2Desc,
+        },
+        {
+          icon: BookOpen,
+          title: updatesPage?.v1170F3Title,
+          description: updatesPage?.v1170F3Desc,
+        },
+        {
+          icon: Code,
+          title: updatesPage?.v1170F4Title,
+          description: updatesPage?.v1170F4Desc,
+        },
+      ],
+    },
     {
       version: '1.16.1',
       date: updatesPage?.v1161Date,

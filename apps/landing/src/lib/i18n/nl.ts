@@ -1965,6 +1965,22 @@ export const nl: LandingTranslationKeys = {
     updatesPage: {
       intro:
         'Bekijk wat er nieuw is in Fluxby. Hier vind je alle updates en nieuwe features.',
+      v1170Date: '22 december 2026',
+      v1170Title: 'Release 1.17.0',
+      v1170Description:
+        'Kloppende uitleg, werkende downloads en netter opruimen als je iets verwijdert.',
+      v1170F1Title: 'Verwijderen ruimt alles op',
+      v1170F1Desc:
+        'Verwijder je een rekening, dan verdwijnen de transacties ervan nu echt mee. Verwijder je een categorie, dan verdwijnen ook de regels en budgetten; de transacties worden ongecategoriseerd.',
+      v1170F2Title: 'Downloads voor Mac en Fedora werken weer',
+      v1170F2Desc:
+        'De knoppen voor macOS en het RPM-pakket op de website wezen naar bestanden die niet bestonden. Voor de Mac is er nu één bestand voor alle modellen.',
+      v1170F3Title: 'Bijgewerkte handleidingen',
+      v1170F3Desc:
+        'Alle uitleg op de website is nagelopen en klopt weer met de app. Zoekmachines en AI-assistenten vinden de pagina’s nu ook beter.',
+      v1170F4Title: 'Ontwikkelaars-API hersteld',
+      v1170F4Desc:
+        'Alle onderdelen van de API werken nu ook met een nieuwe database, en elk voorbeeld in de documentatie is getest.',
       v1161Date: '22 december 2026',
       v1161Title: 'Release 1.16.1',
       v1161Description:
