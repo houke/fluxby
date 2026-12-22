@@ -49,14 +49,18 @@ function getCurrentMonthRange() {
   return { start, end };
 }
 
-const defaultFilters: FilterState = {
-  dateRange: getCurrentMonthRange(),
-  categories: [],
-  transactionType: 'all',
-  opposingAccountIbans: [],
-  opposingAccountName: null,
-  addressBookId: null,
-};
+// Evaluated on every use, so a session left open past the end of the month
+// resets to the current month instead of the month it was started in.
+function getDefaultFilters(): FilterState {
+  return {
+    dateRange: getCurrentMonthRange(),
+    categories: [],
+    transactionType: 'all',
+    opposingAccountIbans: [],
+    opposingAccountName: null,
+    addressBookId: null,
+  };
+}
 
 const FILTER_STORAGE_KEY = 'finance-filters';
 
@@ -75,7 +79,7 @@ interface StoredFilterState {
 
 // Helper to parse stored filters
 function parseStoredFilters(stored: StoredFilterState | null): FilterState {
-  if (!stored) return defaultFilters;
+  if (!stored) return getDefaultFilters();
 
   try {
     // Normalize categories: ensure they are strings and map empty marker '' to '0'
@@ -95,20 +99,20 @@ function parseStoredFilters(stored: StoredFilterState | null): FilterState {
       },
     };
   } catch {
-    return defaultFilters;
+    return getDefaultFilters();
   }
 }
 
 // Helper to get initial filters from OPFS cache
 function getInitialFilters(): FilterState {
-  if (typeof window === 'undefined') return defaultFilters;
+  if (typeof window === 'undefined') return getDefaultFilters();
 
   if (isSettingsCacheInitialized()) {
     const stored = readFromOPFSSync<StoredFilterState>(FILTER_STORAGE_KEY);
     return parseStoredFilters(stored);
   }
 
-  return defaultFilters;
+  return getDefaultFilters();
 }
 
 const FilterContext = createContext<FilterContextType | undefined>(undefined);
@@ -139,7 +143,10 @@ export function FilterProvider({ children }: { children: ReactNode }) {
   // selected date range active across accounts.
   useEffect(() => {
     if (activeProfileId) {
-      setFilters((prev) => ({ ...defaultFilters, dateRange: prev.dateRange }));
+      setFilters((prev) => ({
+        ...getDefaultFilters(),
+        dateRange: prev.dateRange,
+      }));
     }
   }, [activeProfileId]);
 
@@ -201,7 +208,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetFilters = useCallback(() => {
-    setFilters(defaultFilters);
+    setFilters(getDefaultFilters());
   }, []);
 
   const value = useMemo(
