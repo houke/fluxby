@@ -40,7 +40,11 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium webkit
 
-      # The dev server resolves workspace packages from source; no build needed.
+      # The dev server resolves workspace packages from source, but the tests
+      # import app translations in Node, which loads the built shared package.
+      - name: Build shared package
+        run: npm run build -w packages/shared
+
       - name: Run E2E tests
         run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
         env:
