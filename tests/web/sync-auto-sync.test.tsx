@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   release: () => undefined,
 }));
 vi.mock('@fluxby/core', async (importOriginal) => ({
+  getSyncLogger: () => ({ info: vi.fn(), error: vi.fn() }),
   hasPairedDeviceForProfile: (
     await importOriginal<typeof import('@fluxby/core')>()
   ).hasPairedDeviceForProfile,

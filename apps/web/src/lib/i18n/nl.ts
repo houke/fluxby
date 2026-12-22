@@ -1775,12 +1775,6 @@ export interface TranslationKeys {
     devices: string;
     retryInit: string;
     generateCode: string;
-    connectivityTest: string;
-    note: string;
-    targetPeerId: string;
-    payload: string;
-    ping: string;
-    milliseconds: string;
     entries: string;
     errors: string;
     warnings: string;
@@ -1789,14 +1783,11 @@ export interface TranslationKeys {
     clear: string;
     noLogEntries: string;
     pairedDevices: string;
-    test: string;
     all: string;
     debug: string;
     info: string;
     warn: string;
     error: string;
-    sendingPing: string;
-    failedPing: string;
   };
   spotlight: {
     searchPlaceholder: string;
@@ -3974,12 +3965,6 @@ export const nl: TranslationKeys = {
     devices: 'apparaten',
     retryInit: 'Opnieuw initialiseren',
     generateCode: 'Koppelcode genereren',
-    connectivityTest: 'Verbindingstest (gesimuleerd)',
-    note: 'Deze pingtest is alleen gesimuleerd en dient voor foutopsporingslogs. Test de echte verbinding met de knop "Apparaat koppelen" en een koppelcode.',
-    targetPeerId: 'Doel-peer-ID',
-    payload: 'Berichtinhoud',
-    ping: 'Ping',
-    milliseconds: 'ms',
     entries: 'logregels',
     errors: 'fouten',
     warnings: 'waarschuwingen',
@@ -3988,14 +3973,11 @@ export const nl: TranslationKeys = {
     clear: 'Wissen',
     noLogEntries: 'Geen logregels',
     pairedDevices: 'Gekoppelde apparaten',
-    test: 'Test',
     all: 'Alles',
     debug: 'Foutopsporing',
     info: 'Info',
     warn: 'Waarschuwing',
     error: 'Fout',
-    sendingPing: 'PING verzenden naar {peerId}',
-    failedPing: 'Ping verzenden mislukt: {error}',
   },
   spotlight: {
     searchPlaceholder: 'Zoeken...',
