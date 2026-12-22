@@ -1668,8 +1668,8 @@ export const onboardingChapters: OnboardingChapter[] = [
         id: 'settings-security',
         title: { nl: 'Beveiliging', en: 'Security' },
         content: {
-          nl: 'Wijzig hier je hoofdwachtwoord. Je gegevens blijven lokaal versleuteld.',
-          en: 'Change your master password here. Your data stays encrypted locally.',
+          nl: 'Wijzig je hoofdwachtwoord en kies wanneer Fluxby automatisch vergrendelt. Je gegevens blijven lokaal versleuteld.',
+          en: 'Change your master password and choose when Fluxby locks automatically. Your data stays encrypted locally.',
         },
         selector: '[data-onboarding="settings-security"]',
         route: '/settings?section=security',

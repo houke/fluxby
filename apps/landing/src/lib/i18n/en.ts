@@ -515,7 +515,8 @@ export const en: LandingTranslationKeys = {
       autoLockTitle: 'Auto-Lock',
       autoLockWeb: 'Master key is wiped on refresh or tab close',
       autoLockDesktop: 'Master key is wiped when the app closes',
-      autoLockIdle: 'Automatically locks after 15 minutes of inactivity',
+      autoLockIdle:
+        'Locks after 15 minutes of inactivity by default; change this in Settings → Security',
       syncTitle: 'Sync',
       syncText:
         'Fluxby pairs an explicitly approved profile between devices over WebRTC. Financial records move between paired devices; signaling and connection relay services may help establish the connection. Passwords and local device credentials are excluded.',
@@ -1408,7 +1409,7 @@ export const en: LandingTranslationKeys = {
     privacy: {
       settingsTitle: 'Finding your settings',
       settingsText:
-        'Open Settings and choose a topic: General, Profiles & accounts, Security, Data & backups, Devices & sync, or AI & automation. All settings takes you back to the overview. Help & about contains the tour and app updates. Accounts belong to the current profile; backups contain all profiles.',
+        'Open Settings and choose a topic: General, Profiles & accounts, Security, Data & backups, Devices & sync, or AI & automation. All settings takes you back to the overview. Help & about contains the tour and app updates. Under Security you choose after how many minutes without activity Fluxby locks, 15 by default. Accounts belong to the current profile; backups contain all profiles.',
       title: 'Your data & privacy',
       subtitle:
         'Fluxby stores your financial data locally. Sync and AI are optional network features.',

@@ -162,7 +162,7 @@ The API server (`apps/api`) is **optional** and intended only for developers who
 
 1. User sets a password during onboarding
 2. Password hash stored via PBKDF2 (100k iterations)
-3. App locks on idle/close - password required to unlock UI
+3. App locks on close and after 15 idle minutes (configurable, see `apps/web/src/lib/auto-lock.ts`) - password required to unlock UI
 
 ### Sync (Peer-to-Peer)
 
@@ -484,7 +484,7 @@ The Help Center is available at `/help` and contains documentation for end users
 
 1. **New UI Features**: Add help articles for end users
 2. **Changed Workflows**: Update existing help articles
-3. **New Screenshots**: Replace `<ScreenshotPlaceholder>` components with actual screenshots
+3. **New Screenshots**: Add or replace screenshots of the changed screens
 
 ### Help Center Routes
 

@@ -755,7 +755,8 @@ export const nl: LandingTranslationKeys = {
       autoLockTitle: 'Auto-Lock',
       autoLockWeb: 'Master key wordt gewist bij page refresh of tab sluiten',
       autoLockDesktop: 'Master key wordt gewist bij app sluiten',
-      autoLockIdle: 'Na 15 minuten inactiviteit wordt automatisch vergrendeld',
+      autoLockIdle:
+        'Vergrendelt standaard na 15 minuten inactiviteit; pas dit aan via Instellingen → Beveiliging',
       syncTitle: 'Synchronisatie',
       syncText:
         'Fluxby koppelt een expliciet goedgekeurd profiel tussen apparaten via WebRTC. Financiële gegevens gaan naar gekoppelde apparaten; signalerings- en relaydiensten kunnen de verbinding helpen opzetten. Wachtwoorden en lokale apparaatgegevens worden uitgesloten.',
@@ -1654,7 +1655,7 @@ export const nl: LandingTranslationKeys = {
     privacy: {
       settingsTitle: 'Je instellingen vinden',
       settingsText:
-        'Open Instellingen en kies een onderwerp: Algemeen, Profielen & rekeningen, Beveiliging, Gegevens & back-ups, Apparaten & synchronisatie of AI & automatisering. Via Alle instellingen keer je terug naar het overzicht. Hulp & over Fluxby bevat de rondleiding en app-updates. De rekeningen horen bij het actieve profiel; back-ups bevatten alle profielen.',
+        'Open Instellingen en kies een onderwerp: Algemeen, Profielen & rekeningen, Beveiliging, Gegevens & back-ups, Apparaten & synchronisatie of AI & automatisering. Via Alle instellingen keer je terug naar het overzicht. Hulp & over Fluxby bevat de rondleiding en app-updates. Bij Beveiliging kies je na hoeveel minuten zonder activiteit Fluxby vergrendelt, standaard 15. De rekeningen horen bij het actieve profiel; back-ups bevatten alle profielen.',
       title: 'Je data & privacy',
       subtitle:
         'Fluxby bewaart je financiële gegevens lokaal. Synchronisatie en AI zijn optionele netwerkfuncties.',

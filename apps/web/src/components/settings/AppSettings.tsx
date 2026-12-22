@@ -38,10 +38,23 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { Progress } from '@/components/ui/progress';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { preloadTranslations } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { useEncryption } from '@/contexts/EncryptionContext';
+import {
+  AUTO_LOCK_OPTIONS,
+  getAutoLockMinutes,
+  lockApp,
+  setAutoLockMinutes,
+} from '@/lib/auto-lock';
 import { version } from '../../../package.json';
 import {
   getStoredDbVersion,
@@ -124,6 +137,24 @@ export function AppSettings({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [autoLockMinutes, setAutoLockMinutesState] =
+    useState(getAutoLockMinutes);
+
+  const autoLockLabel = (minutes: number) =>
+    minutes
+      ? t.security.autoLockMinutes.replace('{count}', String(minutes))
+      : t.security.autoLockNever;
+
+  const handleAutoLockChange = (value: string) => {
+    const minutes = Number(value);
+    try {
+      setAutoLockMinutes(minutes);
+      setAutoLockMinutesState(minutes);
+      toast.success(t.security.autoLockSaved);
+    } catch {
+      toast.error(t.security.autoLockSaveError);
+    }
+  };
 
   useEffect(() => {
     if (user?.name) {
@@ -918,6 +949,47 @@ export function AppSettings({
                         </DialogFooter>
                       </DialogContent>
                     </Dialog>
+                  </div>
+                  {/* Auto-lock */}
+                  <div
+                    className='flex flex-wrap items-center justify-between gap-3 border-b py-4 last:border-b-0'
+                    data-onboarding='settings-auto-lock'
+                  >
+                    <div className='min-w-0 flex-1 basis-48'>
+                      <p className='text-sm font-medium'>
+                        {t.security.autoLockTimeout}
+                      </p>
+                      <p className='text-xs text-muted-foreground'>
+                        {t.security.autoLockDescription}
+                      </p>
+                    </div>
+                    <div className='flex flex-wrap gap-2'>
+                      <Select
+                        value={String(autoLockMinutes)}
+                        onValueChange={handleAutoLockChange}
+                      >
+                        <SelectTrigger
+                          aria-label={t.security.autoLockTimeout}
+                          className='h-9 w-36'
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {AUTO_LOCK_OPTIONS.map((minutes) => (
+                            <SelectItem key={minutes} value={String(minutes)}>
+                              {autoLockLabel(minutes)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Button
+                        variant='outline'
+                        size='sm'
+                        onClick={() => void lockApp()}
+                      >
+                        {t.security.lockNow}
+                      </Button>
+                    </div>
                   </div>
                 </>
               )}

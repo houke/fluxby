@@ -204,25 +204,20 @@ export interface TranslationKeys {
     hidePassword: string;
     createPassword: string;
     unlock: string;
-    useBiometric: string;
     wrongPassword: string;
     passwordTooShort: string;
     passwordsNoMatch: string;
     setupError: string;
     unlockError: string;
-    biometricFailed: string;
-    biometricError: string;
     changePassword: string;
     currentPassword: string;
-    enableBiometric: string;
-    disableBiometric: string;
     autoLockTimeout: string;
-    passwordChanged: string;
-    biometricEnabled: string;
-    biometricDisabled: string;
+    autoLockDescription: string;
+    autoLockMinutes: string;
+    autoLockNever: string;
+    autoLockSaved: string;
+    autoLockSaveError: string;
     lockNow: string;
-    securitySettings: string;
-    minutes: string;
     forgotPassword: string;
     forgotPasswordDialogTitle: string;
     forgotPasswordDialogDescription: string;
@@ -2073,25 +2068,21 @@ export const nl: TranslationKeys = {
     hidePassword: 'Wachtwoord verbergen',
     createPassword: 'Wachtwoord aanmaken',
     unlock: 'Ontgrendelen',
-    useBiometric: 'Gebruik biometrisch',
     wrongPassword: 'Onjuist wachtwoord',
     passwordTooShort: 'Wachtwoord moet minimaal 8 tekens bevatten',
     passwordsNoMatch: 'Wachtwoorden komen niet overeen',
     setupError: 'Fout bij instellen hoofdwachtwoord',
     unlockError: 'Fout bij ontgrendelen',
-    biometricFailed: 'Biometrische authenticatie mislukt',
-    biometricError: 'Biometrische fout',
     changePassword: 'Wachtwoord wijzigen',
     currentPassword: 'Huidig wachtwoord',
-    enableBiometric: 'Biometrisch inschakelen',
-    disableBiometric: 'Biometrisch uitschakelen',
     autoLockTimeout: 'Automatisch vergrendelen na',
-    passwordChanged: 'Wachtwoord gewijzigd',
-    biometricEnabled: 'Biometrisch ingeschakeld',
-    biometricDisabled: 'Biometrisch uitgeschakeld',
+    autoLockDescription:
+      'Vergrendelt Fluxby als je het een tijd niet gebruikt.',
+    autoLockMinutes: '{count} minuten',
+    autoLockNever: 'Nooit',
+    autoLockSaved: 'Automatische vergrendeling opgeslagen',
+    autoLockSaveError: 'Automatische vergrendeling kon niet worden opgeslagen',
     lockNow: 'Nu vergrendelen',
-    securitySettings: 'Beveiligingsinstellingen',
-    minutes: 'minuten',
     forgotPassword: 'Wachtwoord vergeten?',
     forgotPasswordDialogTitle: 'Lokale gegevens resetten?',
     forgotPasswordDialogDescription:

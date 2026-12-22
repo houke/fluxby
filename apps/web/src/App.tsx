@@ -1,4 +1,4 @@
-import { lazy } from 'react';
+import { lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { User } from 'lucide-react';
 import Layout from './components/layout/Layout';
@@ -27,6 +27,7 @@ import {
 import { SpotlightProvider } from './contexts/SpotlightContext';
 import { MigrationGate } from './components/MigrationGate';
 import { useNativeMenu } from './hooks/useNativeMenu';
+import { lockApp, watchIdle } from './lib/auto-lock';
 import { debugLog } from './lib/debug';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -48,6 +49,7 @@ function AppContent() {
 
   // This component only renders while the app is unlocked.
   useNativeMenu();
+  useEffect(() => watchIdle(() => void lockApp()), []);
 
   const handleError = () => {
     // Close onboarding if it was active
