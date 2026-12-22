@@ -6,7 +6,6 @@
   "permissions": [
     "core:default",
     "shell:allow-open",
-    "dialog:default",
     {
       "identifier": "fs:default",
       "allow": [

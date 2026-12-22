@@ -26,6 +26,7 @@ import {
 } from './components/onboarding';
 import { SpotlightProvider } from './contexts/SpotlightContext';
 import { MigrationGate } from './components/MigrationGate';
+import { useNativeMenu } from './hooks/useNativeMenu';
 import { debugLog } from './lib/debug';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -44,6 +45,9 @@ const NotFound = lazy(() => import('./pages/NotFound'));
 // Inner component that can access onboarding context
 function AppContent() {
   const { skipOnboarding, state } = useOnboarding();
+
+  // This component only renders while the app is unlocked.
+  useNativeMenu();
 
   const handleError = () => {
     // Close onboarding if it was active
