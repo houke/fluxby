@@ -5,9 +5,14 @@
  * Note: This file uses `any` types and console statements intentionally for PeerJS
  * library interop where type information is not available.
  */
-/* eslint-disable @typescript-eslint/no-explicit-any, no-console */
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
 import type { Peer, DataConnection } from 'peerjs';
+import {
+  getSyncLogger,
+  type SyncLogEvent,
+  type SyncLogLevel,
+} from './sync-logger.js';
 import {
   getLoadedPeerJs,
   loadPeerJs,
@@ -39,14 +44,23 @@ import {
   type ReconnectProofInput,
 } from './peer-reconnect.js';
 
-function peerDebugLog(...args: unknown[]): void {
-  const env = (import.meta as any).env;
-  const runtimeGlobal = globalThis as typeof globalThis & {
-    __TAURI__?: unknown;
-  };
-  const isTauri = '__TAURI__' in runtimeGlobal;
-  if (!env?.DEV && !isTauri) return;
-  console.log(...args);
+/** Record a connection event for the sync log in Settings. Never log secrets. */
+function peerLog(
+  level: SyncLogLevel,
+  event: SyncLogEvent,
+  message: string,
+  peerId?: string,
+  detail?: unknown
+): void {
+  getSyncLogger().log(
+    level,
+    event,
+    message,
+    peerId,
+    detail === undefined
+      ? undefined
+      : { detail: detail instanceof Error ? detail.message : String(detail) }
+  );
 }
 
 /**
@@ -99,7 +113,7 @@ export function getDefaultTurnServers(): IceServerConfig[] {
     (import.meta as any).env?.VITE_TURN_CREDENTIAL;
 
   if (customTurnUrl && customTurnUsername && customTurnCredential) {
-    peerDebugLog('Using custom TURN server configuration');
+    peerLog('debug', 'peer:open', 'Using custom TURN server');
     return [
       {
         urls: customTurnUrl,
@@ -171,7 +185,7 @@ export function getPeerServerConfig(): PeerServerConfig | undefined {
     typeof import.meta !== 'undefined' &&
     (import.meta as any).env?.VITE_PEERJS_KEY;
 
-  peerDebugLog('Using custom PeerJS server:', host);
+  peerLog('debug', 'peer:open', 'Using custom PeerJS server', undefined, host);
 
   return {
     host,
@@ -464,7 +478,13 @@ export class PeerSync {
         this.peer.removeAllListeners();
         this.peer.destroy();
       } catch (e) {
-        console.warn('Error destroying PeerJS instance:', e);
+        peerLog(
+          'warn',
+          'peer:close',
+          'Closing the previous peer failed',
+          undefined,
+          e
+        );
       }
       this.peer = null;
     }
@@ -538,7 +558,12 @@ export class PeerSync {
 
           peer.on('open', (peerId) => {
             if (this.peer !== peer || (peer as any)._ignoreEvents) return;
-            peerDebugLog('PeerJS connection opened with ID:', peerId);
+            peerLog(
+              'info',
+              'peer:open',
+              'Connected to signalling server',
+              peerId
+            );
             this.isInitialized = true;
             finish(undefined, peerId);
             // Also after reconnecting to the signalling server.
@@ -564,8 +589,11 @@ export class PeerSync {
                   err.message.toLowerCase().includes('connect')));
 
             if (isNetworkError) {
-              console.warn(
-                'PeerJS network error (expected when offline):',
+              peerLog(
+                'warn',
+                'peer:disconnected',
+                'Signalling server unreachable',
+                id,
                 err.type || err.message
               );
               // Don't reject - allow offline operation
@@ -574,7 +602,7 @@ export class PeerSync {
               return;
             }
 
-            console.error('PeerJS error:', err.type, err.message);
+            peerLog('error', 'peer:error', err.type, id, err.message);
             if (err.type === 'unavailable-id') {
               // Peer ID already taken - this usually happens after a page refresh
               // when the old connection hasn't been cleaned up yet.
@@ -585,7 +613,13 @@ export class PeerSync {
                 peer.removeAllListeners();
                 peer.destroy();
               } catch (e) {
-                console.warn('Error destroying peer after unavailable-id:', e);
+                peerLog(
+                  'warn',
+                  'peer:close',
+                  'Closing the unavailable peer failed',
+                  id,
+                  e
+                );
               }
 
               // The stable ID is reachable by paired devices, so wait for the
@@ -594,15 +628,21 @@ export class PeerSync {
               if (id === stableId && stableRetries < 3) {
                 const waitTime = [3000, 5000, 8000][stableRetries];
                 stableRetries += 1;
-                peerDebugLog(
-                  `Peer ID unavailable, retry ${stableRetries}/3 in ${waitTime / 1000}s...`
+                peerLog(
+                  'debug',
+                  'peer:reconnecting',
+                  `Peer ID unavailable, retry ${stableRetries}/3 in ${waitTime / 1000}s`,
+                  id
                 );
                 retryTimer = setTimeout(() => {
                   setupPeer(stableId, true);
                 }, waitTime);
               } else {
-                console.warn(
-                  'Peer ID unavailable after 3 retries. Using a session ID.'
+                peerLog(
+                  'warn',
+                  'peer:reconnecting',
+                  'Peer ID still unavailable, using a session ID',
+                  id
                 );
                 retryTimer = setTimeout(() => {
                   setupPeer(
@@ -628,7 +668,12 @@ export class PeerSync {
 
           peer.on('connection', (conn) => {
             if (this.peer !== peer || (peer as any)._ignoreEvents) return;
-            peerDebugLog('Incoming peer connection from:', conn.peer);
+            peerLog(
+              'info',
+              'connection:open',
+              'Incoming connection',
+              conn.peer
+            );
             this.handleIncomingConnection(conn);
           });
 
@@ -639,8 +684,11 @@ export class PeerSync {
               (peer as any)._ignoreEvents
             )
               return;
-            peerDebugLog(
-              'PeerJS disconnected from server. Attempting reconnect...'
+            peerLog(
+              'info',
+              'peer:disconnected',
+              'Disconnected from signalling server, reconnecting',
+              id
             );
             // Try to reconnect only if peer is not destroyed
             // and we're still the active peer instance
@@ -654,12 +702,12 @@ export class PeerSync {
               // when multiple disconnect events fire during cleanup or when
               // the peer is destroyed between our check and the reconnect() call
               if (e instanceof Error && !e.message.includes('destroyed')) {
-                console.warn('PeerJS reconnect failed:', e);
+                peerLog('warn', 'peer:reconnecting', 'Reconnect failed', id, e);
               }
             }
           });
         } catch (error) {
-          console.error('PeerJS setup catch error:', error);
+          peerLog('error', 'peer:error', 'Peer setup failed', id, error);
           finish(error instanceof Error ? error : new Error(String(error)));
         }
       };
@@ -831,7 +879,13 @@ export class PeerSync {
         const session = await this.ensureEncryptionSession(conn.peer);
         this.sendPublicKeyOnce(conn, session);
       } catch (err) {
-        console.error('Failed to create encryption session:', err);
+        peerLog(
+          'error',
+          'connection:error',
+          'Creating the encryption session failed',
+          conn.peer,
+          err
+        );
         this.options.onError?.(
           err instanceof Error ? err : new Error(String(err))
         );
@@ -842,7 +896,13 @@ export class PeerSync {
       try {
         await this.handleIncomingData(conn, data);
       } catch (err) {
-        console.error('Failed to handle incoming data:', err);
+        peerLog(
+          'error',
+          'connection:data',
+          'Handling incoming data failed',
+          conn.peer,
+          err
+        );
         this.options.onError?.(
           err instanceof Error ? err : new Error(String(err))
         );
@@ -905,13 +965,24 @@ export class PeerSync {
     if (isEncryptedEnvelope(data)) {
       const session = this.encryptionSessions.get(conn.peer);
       if (!session?.isReady) {
-        console.error('Received encrypted message but session not ready');
+        peerLog(
+          'error',
+          'connection:data',
+          'Encrypted message before session was ready',
+          conn.peer
+        );
         return;
       }
       try {
         message = await decryptMessage<PairingMessage>(session, data);
       } catch (err) {
-        console.error('Failed to decrypt message:', err);
+        peerLog(
+          'error',
+          'connection:data',
+          'Decrypting a message failed',
+          conn.peer,
+          err
+        );
         this.options.onError?.(
           err instanceof Error ? err : new Error(String(err))
         );
@@ -955,8 +1026,10 @@ export class PeerSync {
     } else {
       // Session not ready - this shouldn't happen in normal flow
       // Key exchange should complete before other messages are sent
-      console.error(
-        'Cannot send encrypted message - session not ready for:',
+      peerLog(
+        'error',
+        'connection:data',
+        'Cannot send before the session is ready',
         conn.peer
       );
       throw new Error('Encryption session not ready');
@@ -1659,7 +1732,13 @@ export class PeerSync {
           const session = await this.ensureEncryptionSession(conn.peer);
           this.sendPublicKeyOnce(conn, session);
         } catch (err) {
-          console.error('Failed to create encryption session:', err);
+          peerLog(
+            'error',
+            'connection:error',
+            'Creating the encryption session failed',
+            conn.peer,
+            err
+          );
           isResolved = true;
           clearTimeout(timeout);
           reject(err instanceof Error ? err : new Error(String(err)));
@@ -1704,8 +1783,10 @@ export class PeerSync {
                 throw new Error('Sync disconnected during key exchange');
               this.encryptionSessions.set(conn.peer, updatedSession);
               _keyExchangeComplete = true;
-              peerDebugLog(
-                'Encryption key exchange completed with:',
+              peerLog(
+                'info',
+                'connection:open',
+                'Encrypted connection ready',
                 conn.peer
               );
 
@@ -1736,7 +1817,13 @@ export class PeerSync {
                   : {}),
               });
             } catch (err) {
-              console.error('Failed to complete key exchange:', err);
+              peerLog(
+                'error',
+                'connection:error',
+                'Key exchange failed',
+                conn.peer,
+                err
+              );
               isResolved = true;
               clearTimeout(timeout);
               reject(err instanceof Error ? err : new Error(String(err)));
@@ -1750,13 +1837,24 @@ export class PeerSync {
         if (isEncryptedEnvelope(data)) {
           const session = this.encryptionSessions.get(conn.peer);
           if (!session?.isReady) {
-            console.error('Received encrypted message but session not ready');
+            peerLog(
+              'error',
+              'connection:data',
+              'Encrypted message before session was ready',
+              conn.peer
+            );
             return;
           }
           try {
             message = await decryptMessage<PairingMessage>(session, data);
           } catch (err) {
-            console.error('Failed to decrypt message:', err);
+            peerLog(
+              'error',
+              'connection:data',
+              'Decrypting a message failed',
+              conn.peer,
+              err
+            );
             return;
           }
         } else {
@@ -1948,7 +2046,13 @@ export class PeerSync {
         // Dials resume from the 'open' event once the server accepts us.
         peer.reconnect();
       } catch (error) {
-        peerDebugLog('Signalling reconnect failed:', error);
+        peerLog(
+          'warn',
+          'peer:reconnecting',
+          'Signalling reconnect failed',
+          undefined,
+          error
+        );
       }
     }
     for (const deviceId of this.reconnectSecrets.keys()) {
@@ -2017,7 +2121,13 @@ export class PeerSync {
     try {
       conn = peer.connect(target, { reliable: true });
     } catch (error) {
-      peerDebugLog('Reconnect dial failed:', error);
+      peerLog(
+        'warn',
+        'connection:error',
+        'Reconnect dial failed',
+        deviceId,
+        error
+      );
       this.scheduleReconnect(deviceId);
       return;
     }
@@ -2073,7 +2183,13 @@ export class PeerSync {
         const session = await this.ensureEncryptionSession(conn.peer);
         this.sendPublicKeyOnce(conn, session);
       } catch (error) {
-        peerDebugLog('Reconnect key exchange failed:', error);
+        peerLog(
+          'warn',
+          'connection:error',
+          'Reconnect key exchange failed',
+          conn.peer,
+          error
+        );
         abandon();
       }
     });
@@ -2082,7 +2198,13 @@ export class PeerSync {
         await this.handleIncomingData(conn, data);
       } catch (error) {
         // Failed reconnects are retried; only authorized sync errors surface.
-        peerDebugLog('Reconnect message failed:', error);
+        peerLog(
+          'warn',
+          'connection:error',
+          'Reconnect message failed',
+          conn.peer,
+          error
+        );
         if (this.authorizedPeers.get(conn.peer) === deviceId)
           this.options.onError?.(
             error instanceof Error ? error : new Error(String(error))
@@ -2095,7 +2217,13 @@ export class PeerSync {
       this.closeConnection(conn);
     });
     conn.on('error', (error) => {
-      peerDebugLog('Reconnect connection error:', error);
+      peerLog(
+        'warn',
+        'connection:error',
+        'Reconnect connection error',
+        conn.peer,
+        error
+      );
       abandon();
     });
     // completeReconnect clears the timeout once the pairing is confirmed.
@@ -2213,7 +2341,7 @@ export class PeerSync {
       device.name = message.deviceName || device.name;
     device.supportsFragmentation = message.supportsFragmentation === true;
     this.authorizeDevice(conn, device);
-    peerDebugLog('Reconnected paired device:', device.id);
+    peerLog('info', 'connection:open', 'Reconnected paired device', device.id);
     this.options.onReconnected?.(device);
     this.options.onConnectionChange?.(conn.peer, true);
   }
@@ -2333,7 +2461,13 @@ export class PeerSync {
     const entry = [...this.reconnectDials].find(([, dial]) => dial === conn);
     const device = entry && this.pairedDevices.get(entry[0]);
     if (device) {
-      peerDebugLog('Reconnect rejected:', device.id, reason);
+      peerLog(
+        'warn',
+        'pairing:reject',
+        'Reconnect rejected',
+        device.id,
+        reason
+      );
       // A reject is not authenticated, so the pairing is kept; retries pause
       // until the user acts (pair again or update) or the next session.
       if (reason === 'unknown-device' || reason === 'version-mismatch') {

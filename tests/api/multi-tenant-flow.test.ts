@@ -226,14 +226,14 @@ describe('Multi-Tenant Integration Flow', () => {
       (c: any) => c.name === 'Office Supplies'
     );
 
-    await request(app)
+    const ruleRes = await request(app)
       .post('/api/categories/rules')
       .set('X-Profile-Id', String(businessProfileId))
       .send({
         pattern: 'Staples',
         categoryId: officeCat.id,
       });
-    expect(201);
+    expect(ruleRes.status).toBe(201);
 
     // Create a transaction "Staples" in Business
     // Need Account ID
@@ -301,6 +301,87 @@ describe('Multi-Tenant Integration Flow', () => {
       (t: any) => t.description === 'Staples Personal'
     );
     expect(staplesPersTx.categoryId).toBeNull(); // Should not use rule from other profile
+  });
+
+  it('should not show categories and rules of another profile', async () => {
+    const read = (path: string, profileId: number) =>
+      request(app).get(path).set('X-Profile-Id', String(profileId));
+    const rules = '/api/categories/rules/all';
+    const suggest = '/api/categories/suggest?merchant=Staples';
+
+    const own = (await read(rules, businessProfileId)).body.data;
+    const rule = own.find((r: any) => r.pattern === 'staples');
+    const other = (await read(rules, personalProfileId)).body.data;
+    expect(other.some((r: any) => r.id === rule.id)).toBe(false);
+
+    const category = `/api/categories/${rule.categoryId}`;
+    expect((await read(category, businessProfileId)).status).toBe(200);
+    expect((await read(category, personalProfileId)).status).toBe(404);
+
+    expect((await read(suggest, businessProfileId)).body.data.categoryId).toBe(
+      rule.categoryId
+    );
+    expect((await read(suggest, personalProfileId)).body.data).toBeNull();
+  });
+
+  it('should reject changes to data of another profile', async () => {
+    const as = (profileId: number) => ({
+      'X-Profile-Id': String(profileId),
+    });
+    const list = async (path: string) =>
+      (await request(app).get(path).set(as(businessProfileId))).body.data;
+    const findCategory = async () =>
+      (await list('/api/categories')).find(
+        (c: any) => c.name === 'Office Supplies'
+      );
+    const findTransaction = async () =>
+      (await list('/api/transactions')).find(
+        (t: any) => t.description === 'Business Lunch'
+      );
+    const category = await findCategory();
+    const transaction = await findTransaction();
+    const rule = (await list('/api/categories/rules/all')).find(
+      (r: any) => r.pattern === 'staples'
+    );
+    const created = await request(app)
+      .post('/api/budgets')
+      .set(as(businessProfileId))
+      .send({ categoryId: category.id, amount: 100 });
+    expect(created.status).toBe(201);
+    const [budget] = await list('/api/budgets');
+
+    const attempts = [
+      request(app).patch(`/api/budgets/${budget.id}`).send({ amount: 1 }),
+      request(app).delete(`/api/budgets/${budget.id}`),
+      request(app)
+        .patch(`/api/categories/${category.id}`)
+        .send({ name: 'Changed' }),
+      request(app).delete(`/api/categories/${category.id}`),
+      request(app).delete(`/api/categories/rules/${rule.id}`),
+      request(app)
+        .patch(`/api/transactions/${transaction.id}`)
+        .send({ notes: 'Changed' }),
+    ];
+    for (const attempt of attempts)
+      expect((await attempt.set(as(personalProfileId))).status).toBe(404);
+
+    const bulk = await request(app)
+      .post('/api/transactions/bulk-categorize')
+      .set(as(personalProfileId))
+      .send({
+        transactionIds: [Number(transaction.id)],
+        categoryId: Number(category.id),
+      });
+    expect(bulk.body).toMatchObject({ success: true, updated: 0 });
+
+    // Nothing changed, and the owner can still make the same changes.
+    expect(await findCategory()).toBeDefined();
+    expect(await findTransaction()).toEqual(transaction);
+    expect((await list('/api/budgets'))[0].amount).toBe(100);
+    const own = await request(app)
+      .delete(`/api/budgets/${budget.id}`)
+      .set(as(businessProfileId));
+    expect(own.status).toBe(200);
   });
 
   it('should cleanup test data by deleting the business profile', async () => {

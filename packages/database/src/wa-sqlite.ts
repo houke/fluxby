@@ -16,6 +16,7 @@ import type {
 import { getSeedSQL } from './schema.js';
 import { runMigrations, checkPendingMigrations } from './migrations/runner.js';
 import { EncryptionVFS } from './encryption-vfs.js';
+import { createIndexedDbVfs } from './encrypted-indexeddb.js';
 import { getDeviceId, isTauri } from './environment.js';
 import { dbLog } from './logger.js';
 import { isolateOPFSWriteBuffers } from './opfs-write-buffers.js';
@@ -41,6 +42,8 @@ type ConnectionState = {
 let cachedConnectionState: ConnectionState | null = null;
 let vfsRegistered = false;
 let cachedVfsName: string | undefined;
+// Releases the IndexedDB connection, which would block deleting that database.
+let closeCachedVfs: (() => void) | undefined;
 let migrationCompleted = false; // Prevent double migrations in React StrictMode
 
 // Counter to generate unique VFS names across reinitializations
@@ -72,7 +75,13 @@ function markDatabaseFatal(): void {
   }
 }
 
+function releaseStorage(): void {
+  closeCachedVfs?.();
+  closeCachedVfs = undefined;
+}
+
 function resetSingletonState(): void {
+  releaseStorage();
   // Clear cached handles/modules so a subsequent reload/re-init can recover.
   cachedModule = null;
   cachedSqlite3 = null;
@@ -86,6 +95,7 @@ function resetSingletonState(): void {
 }
 
 function resetHandleForReinit(): void {
+  releaseStorage();
   cachedDbHandle = null;
   cachedConnectionState = null;
   globalDbInstance = null;
@@ -275,6 +285,7 @@ export class Database implements DatabaseConnection, AsyncDatabaseConnection {
    */
   static resetSingletons(full = false): void {
     wasmLog('Resetting database singletons', { full });
+    releaseStorage();
     globalDbInstance = null;
     globalInitPromise = null;
     cachedDbHandle = null;
@@ -332,63 +343,9 @@ export class Database implements DatabaseConnection, AsyncDatabaseConnection {
       } catch (err) {
         wasmLog('Initialization failed:', err);
 
-        // If we get "file is not a database" or "sqlite3_open_v2" error, try to recover by clearing IndexedDB
-        const errorMessage = err instanceof Error ? err.message : String(err);
-        // Capture OPFS state before clearing cachedVfsName below.
-        // For OPFS environments, clearing IDB is a no-op (data lives in the OPFS file)
-        // and reloading just recreates the loop indefinitely. Let the error propagate
-        // so DatabaseContext can show an error screen instead.
-        const wasUsingOPFS = cachedVfsName?.startsWith('opfs-') ?? false;
-        if (
-          !wasUsingOPFS &&
-          (errorMessage.includes('file is not a database') ||
-            errorMessage.includes('sqlite3_open_v2')) &&
-          typeof indexedDB !== 'undefined'
-        ) {
-          wasmLog(
-            'Attempting recovery by clearing corrupted IndexedDB data...'
-          );
-          try {
-            // Clear all IndexedDB databases that might contain corrupted data
-            const databases = await indexedDB.databases();
-            for (const dbInfo of databases) {
-              const name = dbInfo.name;
-              if (
-                name &&
-                (name.includes('idb-fluxby') || name.includes('fluxby'))
-              ) {
-                wasmLog('Deleting IndexedDB:', name);
-                await new Promise<void>((resolve, reject) => {
-                  const req = indexedDB.deleteDatabase(name);
-                  req.onsuccess = () => resolve();
-                  req.onerror = () => reject(req.error);
-                  req.onblocked = () => {
-                    wasmLog('IndexedDB deletion blocked:', name);
-                    resolve(); // Continue anyway
-                  };
-                });
-              }
-            }
-
-            // Reset module state for clean retry
-            cachedModule = null;
-            cachedSqlite3 = null;
-            cachedDbHandle = null;
-            cachedConnectionState = null;
-            cachedVfsName = undefined;
-            vfsRegistered = false;
-            migrationCompleted = false;
-
-            wasmLog('IndexedDB cleared, reloading page to retry...');
-            // Reload the page to get a fresh start
-            if (typeof window !== 'undefined') {
-              window.location.reload();
-            }
-          } catch (clearErr) {
-            wasmLog('Failed to clear IndexedDB:', clearErr);
-          }
-        }
-
+        // Never delete stored data here: opening can also fail temporarily, and
+        // this database may be the only copy. DatabaseContext shows an error
+        // screen with a retry and a reset that the user has to confirm.
         globalInitPromise = null;
         globalDbInstance = null;
         throw err;
@@ -602,68 +559,19 @@ export class Database implements DatabaseConnection, AsyncDatabaseConnection {
         } catch (err) {
           // OPFS not available, fall back to IDBBatchAtomicVFS
           wasmLog('OPFS VFS not available, trying IndexedDB VFS', err);
-          try {
-            const vfsModule: any =
-              await import('@journeyapps/wa-sqlite/src/examples/IDBBatchAtomicVFS.js');
-
-            // Use unique VFS name to prevent Asyncify state corruption on reinit
-            const idbBaseVfsName = `idb-fluxby-base-${vfsCounter}`;
-            vfsCounter++;
-
-            const vfs = await vfsModule.IDBBatchAtomicVFS.create(
-              idbBaseVfsName,
-              cachedModule
-            );
-
-            // NOTE: EncryptionVFS is intentionally NOT applied to IDB.
-            // IDBBatchAtomicVFS + EncryptionVFS causes an Asyncify incompatibility
-            // ("startAsync().then is not a function") because IDB async callbacks
-            // interfere with wa-sqlite's WASM Asyncify state machine.
-            // IDB is only used in Tauri (OS-level security applies) and dev mode.
-            // OPFS (production web) uses EncryptionVFS correctly.
-
-            this.sqlite3.vfs_register(vfs, true);
-            cachedVfsName = (vfs as any).name;
-            vfsRegistered = true;
-            wasmLog('VFS registered:', cachedVfsName);
-          } catch (idbErr) {
-            wasmLog(
-              'IndexedDB VFS not available, using in-memory storage',
-              idbErr
-            );
-            vfsRegistered = true; // Mark as done even without VFS
-          }
+          await this.registerIndexedDbVfs(
+            dbPath,
+            `idb-fluxby-base-${vfsCounter}`,
+            encryptionKey
+          );
         }
       } else if (typeof indexedDB !== 'undefined') {
-        // For Tauri or environments without OPFS, try IndexedDB VFS
         wasmLog('Using IndexedDB VFS (Tauri or no OPFS)');
-        try {
-          const vfsModule: any =
-            await import('@journeyapps/wa-sqlite/src/examples/IDBBatchAtomicVFS.js');
-
-          // Use unique VFS name to prevent Asyncify state corruption on reinit
-          const idbBaseVfsName = `idb-fluxby-base-${vfsCounter}`;
-          vfsCounter++;
-
-          const vfs = await vfsModule.IDBBatchAtomicVFS.create(
-            idbBaseVfsName,
-            cachedModule
-          );
-
-          // NOTE: EncryptionVFS is intentionally NOT applied to IDB.
-          // See the OPFS fallback comment above for the reason.
-
-          this.sqlite3.vfs_register(vfs, true);
-          cachedVfsName = (vfs as any).name;
-          vfsRegistered = true;
-          wasmLog('IndexedDB VFS registered:', cachedVfsName);
-        } catch (idbErr) {
-          wasmLog(
-            'IndexedDB VFS not available, using in-memory storage',
-            idbErr
-          );
-          vfsRegistered = true; // Mark as done even without VFS
-        }
+        await this.registerIndexedDbVfs(
+          dbPath,
+          'idb-fluxby-base-0',
+          encryptionKey
+        );
       } else {
         vfsRegistered = true; // No VFS needed for non-browser environments
       }
@@ -684,13 +592,13 @@ export class Database implements DatabaseConnection, AsyncDatabaseConnection {
     }
     this._isOpen = true;
 
-    if (cachedVfsName?.startsWith('opfs-')) {
-      // The Any Context VFS closes its writable stream for reads, and opening
-      // another writable copies the existing file. The default 2 MiB SQLite
-      // cache spills dirty index pages during moderate import batches, causing
-      // repeated read/write switches and whole-file copies as the database grows.
-      // Give this connection an on-demand 32 MiB page-cache budget. Spilling and
-      // durable journal/sync settings stay enabled for larger working sets.
+    if (cachedVfsName) {
+      // The default 2 MiB SQLite cache spills dirty index pages during moderate
+      // import batches. OPFS then copies the whole file for every switch
+      // between reading and writing, and encrypted storage decrypts the same
+      // pages again. Give this connection an on-demand 32 MiB page-cache
+      // budget. Spilling and durable journal/sync settings stay enabled for
+      // larger working sets.
       await this.execAsync('PRAGMA main.cache_size = -32768');
     }
 
@@ -705,6 +613,32 @@ export class Database implements DatabaseConnection, AsyncDatabaseConnection {
     }
 
     wasmLog('Initialization complete');
+  }
+
+  /**
+   * Use IndexedDB storage. Failures reach the user: continuing with a
+   * temporary in-memory database would look like, and cause, data loss.
+   */
+  private async registerIndexedDbVfs(
+    dbPath: string,
+    plainIdbName: string,
+    encryptionKey: Uint8Array | undefined
+  ): Promise<void> {
+    if (!this.sqlite3) throw new Error('Database not initialized');
+    const { vfs, close } = await createIndexedDbVfs({
+      module: cachedModule,
+      sqlite3: this.sqlite3,
+      dbPath,
+      plainIdbName,
+      // Names stay unique: reusing one corrupts Asyncify state on a reopen.
+      uniqueName: () => `idb-fluxby-${vfsCounter++}`,
+      encryptionKey,
+    });
+    this.sqlite3.vfs_register(vfs, true);
+    closeCachedVfs = close;
+    cachedVfsName = vfs.name;
+    vfsRegistered = true;
+    wasmLog('IndexedDB VFS registered:', cachedVfsName);
   }
 
   /**

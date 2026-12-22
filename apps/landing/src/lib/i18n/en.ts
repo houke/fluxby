@@ -515,7 +515,8 @@ export const en: LandingTranslationKeys = {
       autoLockTitle: 'Auto-Lock',
       autoLockWeb: 'Master key is wiped on refresh or tab close',
       autoLockDesktop: 'Master key is wiped when the app closes',
-      autoLockIdle: 'Automatically locks after 15 minutes of inactivity',
+      autoLockIdle:
+        'Locks after 15 minutes of inactivity by default; change this in Settings → Security',
       syncTitle: 'Sync',
       syncText:
         'Fluxby pairs an explicitly approved profile between devices over WebRTC. Financial records move between paired devices; signaling and connection relay services may help establish the connection. Passwords and local device credentials are excluded.',
@@ -1408,7 +1409,7 @@ export const en: LandingTranslationKeys = {
     privacy: {
       settingsTitle: 'Finding your settings',
       settingsText:
-        'Open Settings and choose a topic: General, Profiles & accounts, Security, Data & backups, Devices & sync, or AI & automation. All settings takes you back to the overview. Help & about contains the tour and app updates. Accounts belong to the current profile; backups contain all profiles.',
+        'Open Settings and choose a topic: General, Profiles & accounts, Security, Data & backups, Devices & sync, or AI & automation. All settings takes you back to the overview. Help & about contains the tour and app updates. Under Security you choose after how many minutes without activity Fluxby locks, 15 by default. Accounts belong to the current profile; backups contain all profiles.',
       title: 'Your data & privacy',
       subtitle:
         'Fluxby stores your financial data locally. Sync and AI are optional network features.',
@@ -2073,6 +2074,31 @@ export const en: LandingTranslationKeys = {
     updatesPage: {
       intro:
         "See what's new in Fluxby. Here you'll find all updates and new features.",
+      v1160Date: 'December 22, 2026',
+      v1160Title: 'Release 1.16.0',
+      v1160Description:
+        'Encryption for the desktop app, automatic lock and better sync.',
+      v1160F1Title: 'Encrypted database in the desktop app',
+      v1160F1Desc:
+        'The desktop app now encrypts your data, just like the web app. Existing data is encrypted once, the first time you unlock. Make a backup first: older versions cannot open the encrypted data.',
+      v1160F2Title: 'Automatic lock',
+      v1160F2Desc:
+        'Fluxby locks after 15 minutes without activity. You can choose another time, turn it off or lock right away.',
+      v1160F3Title: 'Better sync',
+      v1160F3Desc:
+        'Paired devices reconnect by themselves after a restart, and pairing is more secure. Update all your devices to this version.',
+      v1160F4Title: 'More control over your finances',
+      v1160F4Desc:
+        'New features include savings goals, net worth, safe-to-spend, split categories and a monthly review.',
+      v1160F5Title: 'Clearer settings',
+      v1160F5Desc:
+        'Settings are organized into clear topics, and the guided tour explains all new features.',
+      v1160F6Title: 'Safer updates and backups',
+      v1160F6Desc:
+        'From now on, the desktop app makes an encrypted backup before installing an update, and it no longer deletes your database when opening it fails.',
+      v1160F7Title: 'Improvements and fixes',
+      v1160F7Desc:
+        'Impossible dates are reported during import, US dates no longer shift by a day, and the desktop menu bar works. Reviewing transactions responds much faster.',
       v1150Date: 'October 1, 2026',
       v1150Title: 'Release 1.15.0',
       v1150Description: '1 new feature and 3 bug fixes.',
@@ -3163,7 +3189,11 @@ Object.assign(en, {
         storageHeaders: ['Platform', 'Storage', 'Location'],
         storageRows: [
           ['Web', 'OPFS (Origin Private File System)', 'Browser sandbox'],
-          ['Desktop (Tauri)', 'Tauri FS Plugin', 'AppLocalData'],
+          [
+            'Desktop (Tauri)',
+            'IndexedDB, encrypted by Fluxby',
+            'App webview data',
+          ],
           ['Headless (Node)', 'Node.js fs module', 'Configurable path'],
         ],
         backupLabels: ['Desktop:', 'Web:', 'Format:'],

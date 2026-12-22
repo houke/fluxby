@@ -1,5 +1,113 @@
 # Changelog
 
+## v1.16.0
+
+**Release Date:** 2026-12-22
+
+### Features
+
+- **database:** encrypt the desktop database
+- **web:** lock automatically after inactivity
+- **sync:** bind the pairing code to the session keys
+- **sync:** reconnect paired devices automatically after restarts
+- **sync:** connect to the PeerJS signalling server only when sync is used
+- **onboarding:** explain new features in Dutch and English
+- **settings:** organize preferences into a topic overview
+- **web:** add permissioned WebMCP tools and documentation
+- **web:** add subtle app transitions and Node 24 test support
+- **app:** deliver app review safety, financial workflows, and quality improvements
+
+### Bug Fixes
+
+- **security:** keep the database key safe during password changes
+- **database:** report the real async methods of the encryption layer
+- **web:** keep the import worker free of React and restore the E2E database hook
+- **tauri:** stop claiming the desktop database is encrypted
+- **api:** keep profiles separated when reading and changing single items
+- **import:** reject impossible dates and stop shifting US dates by a day
+- **database:** never delete the desktop database when it fails to open
+- **tauri:** back up the database before installing an update
+- **sync:** show real connection events in the sync debug panel
+- **web:** ask the browser to keep the database
+- **tauri:** make the desktop menu bar work
+- **web:** reset filters to the current month after a month change
+- **security:** address CodeQL alerts on backup regex, pairing code and CSP test
+- **sync:** show a fresh pairing code after a used or expiring one
+- **web:** close branch review gaps in profile lifecycle, planning and review
+- **security:** allow configured Sentry host in CSP; drop Tauri devtools flag
+- **deps:** resolve npm security audit vulnerabilities
+- **web:** display app dates as dd-mm-yyyy
+- **web:** smooth page navigation transitions
+- **web:** move account freshness below dashboard KPIs
+- **settings:** restore dialog backgrounds and flatten delete card
+- **web:** simplify password setup screen
+- **app:** complete branch review and harden profile sync
+- **web:** align documentation, translations and motion
+- **app:** complete Dutch workflow review and unify UI
+
+### Performance Improvements
+
+- **web:** keep the transaction review responsive after each decision
+- **web:** load only the active language's translations
+- **app:** complete browser performance review
+
+### Documentation
+
+- **tauri:** describe the encrypted desktop database
+
+### Code Refactoring
+
+- remove unused helpers, schemas and filter component
+- **packages:** remove unused prototype modules
+- **transactions:** consolidate actions and remove saved filters
+- **web:** remove start choice remnants
+- **web:** remove retired transaction tools
+
+### Tests
+
+- **web:** give the dashboard render test room on busy runners
+- raise coverage thresholds to just below the current level
+- **web:** give the 50k row sync test room on shared CI runners
+- **e2e:** make the Dutch import workflow independent of the calendar
+- **web:** give heavy fluxby animation tests a longer timeout
+- **e2e:** stabilize review flow and WebKit teardown
+- **e2e:** fix stale WebMCP count, toolbar overlap and nav contrast flake
+- **e2e:** wait for onboarding overlays before navigation
+- **e2e:** wait for app setup controls before onboarding
+- **e2e:** allow time for encrypted demo setup
+
+### Build System
+
+- **release:** publish only when CI is green and require real release notes
+- **deps:** drop the unused Tauri dialog package
+- **deps:** match workspace dependencies with actual imports
+- **api:** generate the OpenAPI spec in a stable order
+- **deps:** resolve all npm audit findings and the Dependabot override conflict
+
+### CI/CD
+
+- **e2e:** build the shared package before running the browser tests
+- **release:** remove the unreachable manual path
+- speed up desktop builds and close a false green in required checks
+- stop cancelled Pages builds from blocking pull requests
+- split E2E tests into four shards
+- audit dependencies without failing unrelated pull requests
+
+### Styles
+
+- **test:** format csp-hashes test
+
+### Chores
+
+- **web:** remove the abandoned transactions UI and unused components
+- **claude:** add project skills for verification and bundle audits
+- **deps:** 32 dependency updates
+
+### Other Changes
+
+- loads of improvements by astra
+- update agents.md
+
 ## v1.15.0
 
 **Release Date:** 2026-10-01

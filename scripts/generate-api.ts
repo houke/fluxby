@@ -1,6 +1,6 @@
 /**
  * Script to generate API assets (OpenAPI spec and Bruno collection)
- * Run with: npx tsx scripts/generate-api.ts
+ * Run with: npm run generate:api
  */
 
 import swaggerJsdoc from 'swagger-jsdoc';
@@ -16,6 +16,14 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+
+// Sorted explicitly: glob order differs per platform and glob version, which
+// would otherwise reshuffle the committed spec on every regeneration.
+const routesDir = join(__dirname, '../apps/api/src/routes');
+const routeFiles = readdirSync(routesDir)
+  .filter((file) => file.endsWith('.ts'))
+  .sort()
+  .map((file) => join(routesDir, file));
 
 const options: swaggerJsdoc.Options = {
   definition: {
@@ -58,7 +66,7 @@ const options: swaggerJsdoc.Options = {
       { name: 'Data', description: 'Export and import of all data' },
     ],
   },
-  apis: [join(__dirname, '../apps/api/src/routes/*.ts')],
+  apis: routeFiles,
 };
 
 const swaggerSpec = swaggerJsdoc(options) as Record<string, unknown>;

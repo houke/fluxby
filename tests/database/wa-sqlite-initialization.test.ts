@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Database } from '../../packages/database/src/wa-sqlite';
 import type { DatabaseOptions } from '../../packages/database/src/types';
+import { emptyIndexedDb } from './empty-indexeddb';
 
 const runtime = vi.hoisted(() => ({ api: {} as Record<string, unknown> }));
 vi.mock('@journeyapps/wa-sqlite/dist/wa-sqlite-async.mjs', () => ({
@@ -16,7 +17,9 @@ vi.mock('@journeyapps/wa-sqlite/src/examples/OPFSAnyContextVFS.js', () => ({
   },
 }));
 vi.mock('@journeyapps/wa-sqlite/src/examples/IDBBatchAtomicVFS.js', () => ({
-  IDBBatchAtomicVFS: { create: async (name: string) => ({ name }) },
+  IDBBatchAtomicVFS: {
+    create: async (name: string) => ({ name, close: () => undefined }),
+  },
 }));
 
 let directory: string;
@@ -116,15 +119,25 @@ describe('WASM database connection configuration', () => {
     }
   });
 
-  it('retains the default cache for IndexedDB development connections', async () => {
+  it('gives IndexedDB storage the same cache and durable journaling', async () => {
     vi.stubGlobal('window', { location: { hostname: 'localhost' } });
-    vi.stubGlobal('indexedDB', {});
+    vi.stubGlobal('indexedDB', emptyIndexedDb());
     const db = await initialize();
     expect(await db.queryOneAsync('PRAGMA cache_size')).toEqual({
-      cache_size: -2000,
+      cache_size: -32768,
     });
     expect(await db.queryOneAsync('PRAGMA synchronous')).toEqual({
       synchronous: 2,
     });
+  });
+
+  it('reports unusable IndexedDB storage instead of using temporary memory', async () => {
+    vi.stubGlobal('window', { location: { hostname: 'localhost' } });
+    vi.stubGlobal('indexedDB', {
+      open: () => {
+        throw new Error('Storage is disabled');
+      },
+    });
+    await expect(initialize()).rejects.toThrow('Storage is disabled');
   });
 });

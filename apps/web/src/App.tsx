@@ -1,4 +1,4 @@
-import { lazy } from 'react';
+import { lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { User } from 'lucide-react';
 import Layout from './components/layout/Layout';
@@ -26,6 +26,8 @@ import {
 } from './components/onboarding';
 import { SpotlightProvider } from './contexts/SpotlightContext';
 import { MigrationGate } from './components/MigrationGate';
+import { useNativeMenu } from './hooks/useNativeMenu';
+import { lockApp, watchIdle } from './lib/auto-lock';
 import { debugLog } from './lib/debug';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -44,6 +46,15 @@ const NotFound = lazy(() => import('./pages/NotFound'));
 // Inner component that can access onboarding context
 function AppContent() {
   const { skipOnboarding, state } = useOnboarding();
+
+  // This component only renders while the app is unlocked.
+  useNativeMenu();
+  useEffect(() => watchIdle(() => void lockApp()), []);
+  useEffect(() => {
+    // Browsers may evict storage when disk space runs low. Without a server
+    // copy that would delete the user's only database, so ask to keep it.
+    navigator.storage?.persist?.().catch(() => undefined);
+  }, []);
 
   const handleError = () => {
     // Close onboarding if it was active

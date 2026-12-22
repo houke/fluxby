@@ -42,20 +42,6 @@ export function useIsMobile(): boolean {
 }
 
 /**
- * Convenience hook that returns true when viewport width >= 640px and < 1024px.
- */
-export function useIsTablet(): boolean {
-  return useMediaQuery('(min-width: 640px) and (max-width: 1023px)');
-}
-
-/**
- * Convenience hook that returns true when viewport width >= 1024px.
- */
-export function useIsDesktop(): boolean {
-  return useMediaQuery('(min-width: 1024px)');
-}
-
-/**
  * Hook that returns true when the user prefers reduced motion.
  * Respects the OS-level accessibility setting.
  *

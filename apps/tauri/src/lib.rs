@@ -9,7 +9,6 @@ pub mod commands;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -75,86 +74,31 @@ pub fn run() {
 
             app.set_menu(menu)?;
 
-            // Handle menu events
+            // The web app listens for these events in useNativeMenu.
             app.on_menu_event(|app, event| {
-                match event.id().as_ref() {
-                    "import" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.emit("menu-action", "import");
-                        }
-                    }
-                    "export" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.emit("menu-action", "export");
-                        }
-                    }
-                    "backup" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.emit("menu-action", "backup");
-                        }
-                    }
-                    "restore" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.emit("menu-action", "restore");
-                        }
-                    }
-                    "dashboard" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.emit("navigate", "/");
-                        }
-                    }
-                    "transactions" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.emit("navigate", "/transactions");
-                        }
-                    }
-                    "budgets" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.emit("navigate", "/budgets");
-                        }
-                    }
-                    "analytics" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.emit("navigate", "/analytics");
-                        }
-                    }
-                    "subscriptions" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.emit("navigate", "/subscriptions");
-                        }
-                    }
-                    "addressbook" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.emit("navigate", "/addressbook");
-                        }
-                    }
-                    "categories" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.emit("navigate", "/categories");
-                        }
-                    }
-                    "help" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.emit("navigate", "/help");
-                        }
-                    }
-                    "about" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.emit("show-about", ());
-                        }
-                    }
-                    _ => {}
-                }
+                let Some(window) = app.get_webview_window("main") else {
+                    return;
+                };
+                let route = match event.id().as_ref() {
+                    "import" => "/import",
+                    "export" | "backup" | "restore" => "/settings?section=data",
+                    "dashboard" => "/dashboard",
+                    "transactions" => "/transactions",
+                    "budgets" => "/budgets",
+                    "analytics" => "/analytics",
+                    "subscriptions" => "/subscriptions",
+                    "addressbook" => "/addressbook",
+                    "categories" => "/categories",
+                    "help" => "/help",
+                    "about" => "/settings?section=about",
+                    _ => return,
+                };
+                let _ = window.emit("navigate", route);
             });
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            commands::get_app_info,
-            commands::typesafe_request,
-            commands::show_save_dialog,
-            commands::show_open_dialog,
-        ])
+        .invoke_handler(tauri::generate_handler![commands::typesafe_request])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

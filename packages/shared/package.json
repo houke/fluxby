@@ -1,6 +1,6 @@
 {
   "name": "@fluxby/shared",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -10,6 +10,11 @@
       "types": "./dist/index.d.ts",
       "development": "./src/index.ts",
       "default": "./dist/index.js"
+    },
+    "./utils": {
+      "types": "./dist/utils.d.ts",
+      "development": "./src/utils.ts",
+      "default": "./dist/utils.js"
     },
     "./src/*": "./src/*"
   },
@@ -21,7 +26,7 @@
     "react": "^19.3.1"
   },
   "devDependencies": {
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.4",
     "typescript": "^5.7.2"
   }
 }

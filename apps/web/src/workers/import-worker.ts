@@ -11,6 +11,8 @@
  */
 
 import Papa from 'papaparse';
+// Not from '@fluxby/shared': its React components need a window in development
+import { parseImportDate } from '@fluxby/shared/utils';
 import {
   parseConfiguredCSV,
   prepareConfiguredImport,
@@ -99,48 +101,6 @@ function detectDelimiter(content: string): string {
   if (semicolonCount > commaCount && semicolonCount > tabCount) return ';';
   if (tabCount > commaCount && tabCount > semicolonCount) return '\t';
   return ',';
-}
-
-/**
- * Parse various date formats to ISO date string
- */
-function parseFlexibleDate(value: string): string | null {
-  if (!value) return null;
-
-  const cleaned = value.trim();
-
-  // Try YYYYMMDD (ING format)
-  if (/^\d{8}$/.test(cleaned)) {
-    const year = cleaned.substring(0, 4);
-    const month = cleaned.substring(4, 6);
-    const day = cleaned.substring(6, 8);
-    const date = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
-    if (!isNaN(date.getTime())) {
-      return `${year}-${month}-${day}`;
-    }
-  }
-
-  // Try DD-MM-YYYY or DD/MM/YYYY
-  const euMatch = cleaned.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
-  if (euMatch) {
-    const [, day, month, year] = euMatch;
-    const date = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
-    if (!isNaN(date.getTime())) {
-      return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-    }
-  }
-
-  // Try YYYY-MM-DD (ISO format)
-  const isoMatch = cleaned.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
-  if (isoMatch) {
-    const [, year, month, day] = isoMatch;
-    const date = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
-    if (!isNaN(date.getTime())) {
-      return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-    }
-  }
-
-  return null;
 }
 
 /**
@@ -360,7 +320,7 @@ function parseRow(
   mapping: ColumnMapping
 ): ParsedRow {
   const dateStr = row[mapping.date];
-  const date = parseFlexibleDate(dateStr);
+  const date = parseImportDate(dateStr);
 
   let amount = parseFlexibleAmount(row[mapping.amount]);
 

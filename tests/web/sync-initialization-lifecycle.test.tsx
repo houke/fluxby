@@ -67,6 +67,7 @@ const reconnectableDevice = async (localProfileId: string) =>
   });
 
 vi.mock('@fluxby/core', async (importOriginal) => ({
+  getSyncLogger: () => ({ info: vi.fn(), error: vi.fn() }),
   createPeerSync: mocks.createPeerSync,
   formatRelativeTime: () => '',
   hasPairedDeviceForProfile: (

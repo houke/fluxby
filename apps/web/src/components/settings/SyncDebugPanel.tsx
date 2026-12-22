@@ -12,17 +12,14 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Wifi,
   WifiOff,
-  Send,
   RefreshCw,
   Trash2,
   Download,
-  Clock,
   AlertCircle,
 } from 'lucide-react';
 import { useSync } from '@/contexts/SyncContext';
@@ -53,14 +50,9 @@ export function SyncDebugPanel({ onClose }: SyncDebugPanelProps) {
     retryInitialization,
   } = useSync();
 
-  const [targetPeerId, setTargetPeerId] = useState('');
-  const [pingPayload, setPingPayload] = useState('PING');
   const [logEntries, setLogEntries] = useState<SyncLogEntry[]>([]);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [filterLevel, setFilterLevel] = useState<SyncLogLevel | 'all'>('all');
-  const [pingResults, setPingResults] = useState<
-    Array<{ peerId: string; rtt: number; timestamp: number }>
-  >([]);
 
   const logger = getSyncLogger();
 
@@ -78,41 +70,6 @@ export function SyncDebugPanel({ onClose }: SyncDebugPanelProps) {
       return () => clearInterval(interval);
     }
   }, [autoRefresh, refreshLogs]);
-
-  // Send debug ping
-  const sendPing = useCallback(async () => {
-    if (!targetPeerId.trim()) return;
-
-    try {
-      // Note: This would need to be connected via the enhanced peer sync
-      // For now, we just log the attempt
-      logger.info(
-        'connection:data',
-        copy.sendingPing.replace('{peerId}', targetPeerId),
-        targetPeerId,
-        {
-          payload: pingPayload,
-        }
-      );
-
-      // Simulate ping result for demo
-      // In real implementation, this would come from onDebugPong callback
-      setTimeout(() => {
-        const rtt = Math.floor(Math.random() * 100) + 20;
-        setPingResults((prev) => [
-          { peerId: targetPeerId, rtt, timestamp: Date.now() },
-          ...prev.slice(0, 9),
-        ]);
-      }, 100);
-    } catch (error) {
-      logger.error(
-        'connection:error',
-        copy.failedPing.replace('{error}', String(error)),
-        targetPeerId
-      );
-    }
-    refreshLogs();
-  }, [targetPeerId, pingPayload, logger, refreshLogs, copy]);
 
   // Clear logs
   const clearLogs = useCallback(() => {
@@ -221,62 +178,6 @@ export function SyncDebugPanel({ onClose }: SyncDebugPanelProps) {
               </code>
             )}
           </div>
-        </div>
-
-        {/* Ping Test */}
-        <div className='rounded-lg bg-gray-50 p-3 dark:bg-gray-900'>
-          <h4 className='mb-2 text-sm font-medium'>{copy.connectivityTest}</h4>
-          <p className='mb-2 text-xs text-muted-foreground'>{copy.note}</p>
-          <div className='flex gap-2'>
-            <Input
-              placeholder={copy.targetPeerId}
-              value={targetPeerId}
-              onChange={(e) => setTargetPeerId(e.target.value)}
-              className='flex-1 text-sm'
-            />
-            <Input
-              placeholder={copy.payload}
-              value={pingPayload}
-              onChange={(e) => setPingPayload(e.target.value)}
-              className='w-24 text-sm'
-            />
-            <Button
-              size='sm'
-              onClick={sendPing}
-              disabled={!targetPeerId.trim()}
-            >
-              <Send className='mr-1 h-3 w-3' />
-              {copy.ping}
-            </Button>
-          </div>
-          {pingResults.length > 0 && (
-            <div className='mt-2 space-y-1'>
-              {pingResults.slice(0, 3).map((result, i) => (
-                <div
-                  key={`${result.timestamp}-${i}`}
-                  className='flex items-center gap-2 text-xs'
-                >
-                  <Clock className='h-3 w-3 text-muted-foreground' />
-                  <span className='font-mono'>
-                    {result.peerId.slice(0, 16)}...
-                  </span>
-                  <Badge
-                    variant='outline'
-                    className={cn(
-                      result.rtt < 50
-                        ? 'border-green-500 text-green-600'
-                        : result.rtt < 100
-                          ? 'border-yellow-500 text-yellow-600'
-                          : 'border-red-500 text-red-600'
-                    )}
-                  >
-                    {result.rtt}
-                    {copy.milliseconds}
-                  </Badge>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
 
         {/* Log Stats */}
@@ -407,13 +308,6 @@ export function SyncDebugPanel({ onClose }: SyncDebugPanelProps) {
                       {device.peerId.slice(0, 12)}...
                     </code>
                   </div>
-                  <Button
-                    variant='ghost'
-                    size='sm'
-                    onClick={() => setTargetPeerId(device.peerId)}
-                  >
-                    {copy.test}
-                  </Button>
                 </div>
               ))}
             </div>

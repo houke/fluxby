@@ -41,7 +41,10 @@ export interface SyncLogEntry {
 }
 
 export interface SyncLoggerOptions {
-  /** Enable logging to console (default: true in development) */
+  /**
+   * Print to the console: everything, or nothing. By default everything on
+   * localhost, and only warnings and errors elsewhere.
+   */
   consoleEnabled?: boolean;
   /** Maximum number of log entries to keep in memory */
   maxEntries?: number;
@@ -63,7 +66,8 @@ const LOG_LEVEL_PRIORITY: Record<SyncLogLevel, number> = {
  */
 export class SyncLogger {
   private entries: SyncLogEntry[] = [];
-  private options: Required<SyncLoggerOptions>;
+  private options: Required<Omit<SyncLoggerOptions, 'consoleEnabled'>>;
+  private consoleLevel: SyncLogLevel | null;
   private static instance: SyncLogger | null = null;
 
   constructor(options: SyncLoggerOptions = {}) {
@@ -78,11 +82,16 @@ export class SyncLogger {
       (globalThis as { location?: { hostname?: string } }).location
         ?.hostname === 'localhost';
     this.options = {
-      consoleEnabled: options.consoleEnabled ?? isLocalhost,
       maxEntries: options.maxEntries ?? 500,
       onLog: options.onLog ?? defaultOnLog,
       minLevel: options.minLevel ?? 'debug',
     };
+    this.consoleLevel =
+      options.consoleEnabled === false
+        ? null
+        : options.consoleEnabled || isLocalhost
+          ? 'debug'
+          : 'warn';
   }
 
   /**
@@ -135,7 +144,10 @@ export class SyncLogger {
     }
 
     // Console output
-    if (this.options.consoleEnabled) {
+    if (
+      this.consoleLevel &&
+      LOG_LEVEL_PRIORITY[level] >= LOG_LEVEL_PRIORITY[this.consoleLevel]
+    ) {
       this.logToConsole(entry);
     }
 

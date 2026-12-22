@@ -8,6 +8,7 @@ import {
   formatDate,
   formatDateISO,
   formatUTCDateISO,
+  parseImportDate,
   parseINGDate,
   parseDateOnly,
   formatPercentage,
@@ -26,6 +27,15 @@ describe('formatCurrency', () => {
   it('honors explicit English formatting and the supplied currency', () => {
     expect(formatCurrency(1234.56, 'EUR', 'en-GB')).toBe('€1,234.56');
     expect(formatCurrency(1234.56, 'USD', 'en-US')).toBe('$1,234.56');
+  });
+  it('keeps locales and currencies apart when formatters are reused', () => {
+    for (let i = 0; i < 2; i++) {
+      expect(formatCurrency(1.5, 'EUR', 'en-GB')).toBe('€1.50');
+      expect(formatCurrency(1.5, 'USD', 'en-GB')).toBe('US$1.50');
+      expect(formatCurrency(1.5, 'EUR', 'nl-NL')).toMatch(/^€\s1,50$/);
+      expect(formatDate('2026-09-30', 'en-GB')).toBe('30/09/2026');
+      expect(formatDate('2026-09-30', 'nl-NL')).toBe('30-09-2026');
+    }
   });
   it('formats positive numbers correctly', () => {
     const result = formatCurrency(1234.56);
@@ -375,6 +385,35 @@ describe('areValidUUIDs', () => {
       false
     );
     expect(areValidUUIDs(null as never)).toBe(false);
+  });
+});
+
+describe('parseImportDate', () => {
+  it.each([
+    ['20241231', '2024-12-31'],
+    ['2024-2-9', '2024-02-09'],
+    ['31-12-2024', '2024-12-31'],
+    [' 1/2/2024 ', '2024-02-01'],
+    ['29-02-2024', '2024-02-29'],
+  ])('parses %s', (value, expected) => {
+    expect(parseImportDate(value)).toBe(expected);
+  });
+
+  it('reads month-first dates without shifting the day', () => {
+    expect(parseImportDate('12/31/2024', 'mdy')).toBe('2024-12-31');
+    expect(parseImportDate('01/02/2024', 'mdy')).toBe('2024-01-02');
+  });
+
+  it.each([
+    '31-02-2024',
+    '29-02-2023',
+    '99999999',
+    '12/31/2024',
+    'x',
+    '',
+    null,
+  ])('rejects %s', (value) => {
+    expect(parseImportDate(value)).toBeNull();
   });
 });
 

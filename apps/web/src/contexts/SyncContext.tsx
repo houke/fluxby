@@ -15,6 +15,7 @@ import {
 } from 'react';
 import {
   createPeerSync,
+  getSyncLogger,
   hasPairedDeviceForProfile,
   type PeerSync,
   type PeerDevice,
@@ -282,6 +283,7 @@ export function SyncProvider({ children }: SyncProviderProps) {
 
   const reportError = useCallback((error: unknown) => {
     const failure = error instanceof Error ? error : new Error(String(error));
+    getSyncLogger().error('sync:error', failure.message);
     setLastError(failure);
     setSyncStatus((status) => ({
       ...status,
@@ -337,6 +339,10 @@ export function SyncProvider({ children }: SyncProviderProps) {
         if (adapter.profileId !== activeRef.current || syncRef.current !== peer)
           throw new Error('Active profile changed during sync');
         const lastSyncedAt = Date.now();
+        getSyncLogger().info(
+          'sync:complete',
+          `Sent ${changes.length} rows to ${devices.length} device(s)`
+        );
         setLastError(null);
         setSyncStatus((status) => ({
           ...status,

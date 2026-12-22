@@ -23,17 +23,6 @@ export const dateSchema = z
   .refine((date) => !isNaN(Date.parse(date)), 'Invalid date');
 
 /**
- * ISO 8601 datetime format (YYYY-MM-DDTHH:mm:ss or with timezone)
- */
-export const dateTimeSchema = z
-  .string()
-  .regex(
-    /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?$/,
-    'Invalid datetime format'
-  )
-  .refine((date) => !isNaN(Date.parse(date)), 'Invalid datetime');
-
-/**
  * Basic IBAN validation (format only, not checksum)
  * IBANs are 15-34 alphanumeric characters, starting with 2 letters (country code)
  */
@@ -77,17 +66,6 @@ export const nameSchema = z
   .trim()
   .min(1, 'Name is required')
   .max(MAX_NAME_LENGTH, `Name cannot exceed ${MAX_NAME_LENGTH} characters`);
-
-/**
- * Optional trimmed string with length limit
- */
-export const optionalStringSchema = (maxLength: number) =>
-  z
-    .string()
-    .trim()
-    .max(maxLength, `Cannot exceed ${maxLength} characters`)
-    .optional()
-    .nullable();
 
 /**
  * Color validation (hex color or named color)

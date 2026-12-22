@@ -1,11 +1,18 @@
 /**
  * Pre-Update Backup Helper
  *
- * Creates a backup of the current SQLite database before applying
- * a Tauri desktop app update. Keeps only the latest N backups.
+ * Exports all financial data before applying a Tauri desktop app update. Keeps only the latest N backups.
  */
 
+import {
+  decryptBackup,
+  encryptBackup,
+  isEncryptedBackup,
+  type PlainBackup,
+} from './backup-crypto';
+
 const BACKUP_DIR_NAME = 'pre-update-backups';
+const BACKUP_EXTENSION = '.json';
 const MAX_BACKUPS = 3;
 
 export interface PreUpdateBackupResult {
@@ -20,53 +27,52 @@ export interface PreUpdateBackupResult {
  */
 export function makeBackupFilename(): string {
   const ts = new Date().toISOString().replace(/[:.]/g, '-');
-  return `pre-update-backup-${ts}.db`;
+  return `pre-update-backup-${ts}${BACKUP_EXTENSION}`;
+}
+
+/** The unlocked database key protects the file, so restoring needs no prompt. */
+function backupPassword(encryptionKey: Uint8Array): string {
+  return Array.from(encryptionKey, (byte) =>
+    byte.toString(16).padStart(2, '0')
+  ).join('');
 }
 
 /**
- * Create a pre-update backup of the current database.
+ * Create a pre-update backup in AppLocalData/fluxby/pre-update-backups.
  *
- * Reads the SQLite database bytes from AppLocalData/fluxby/fluxby.db
- * and writes them to AppLocalData/fluxby/pre-update-backups/<timestamp>.db.
- * After writing, prunes old backups so only the latest MAX_BACKUPS remain.
+ * The desktop database lives in the webview's IndexedDB, not in a file that
+ * can be copied, so this uses the same export as a manual backup. After
+ * writing, only the latest MAX_BACKUPS remain.
  *
  * This function is intended to be called only in a Tauri environment.
  */
-export async function createPreUpdateBackup(): Promise<PreUpdateBackupResult> {
+export async function createPreUpdateBackup(
+  exportData: () => Promise<unknown>,
+  encryptionKey: Uint8Array | null
+): Promise<PreUpdateBackupResult> {
   try {
     const fsModule = await import('@tauri-apps/plugin-fs');
     const pathModule = await import('@tauri-apps/api/path');
 
-    const appDir = await pathModule.appLocalDataDir();
-    const fluxbyDir = await pathModule.join(appDir, 'fluxby');
-    const dbPath = await pathModule.join(fluxbyDir, 'fluxby.db');
-
-    // Check that the database file exists
-    const dbExists = await fsModule.exists(dbPath);
-    if (!dbExists) {
-      return { success: true, path: undefined }; // nothing to back up
-    }
-
-    // Read current DB bytes
-    const dbBytes = await fsModule.readFile(dbPath);
-    if (!dbBytes || dbBytes.length === 0) {
-      console.warn(
-        'Pre-update backup: database file is empty (0 bytes), skipping backup'
-      );
-      return { success: false, error: 'Database file is empty (0 bytes)' };
-    }
+    const data = (await exportData()) as PlainBackup;
+    const content = encryptionKey
+      ? await encryptBackup(data, backupPassword(encryptionKey))
+      : data;
 
     // Ensure backup directory exists
-    const backupDir = await pathModule.join(fluxbyDir, BACKUP_DIR_NAME);
+    const appDir = await pathModule.appLocalDataDir();
+    const backupDir = await pathModule.join(appDir, 'fluxby', BACKUP_DIR_NAME);
     const dirExists = await fsModule.exists(backupDir);
     if (!dirExists) {
       await fsModule.mkdir(backupDir, { recursive: true });
     }
 
     // Write backup
-    const filename = makeBackupFilename();
-    const backupPath = await pathModule.join(backupDir, filename);
-    await fsModule.writeFile(backupPath, dbBytes);
+    const backupPath = await pathModule.join(backupDir, makeBackupFilename());
+    await fsModule.writeFile(
+      backupPath,
+      new TextEncoder().encode(JSON.stringify(content))
+    );
 
     // Prune old backups
     await pruneOldBackups(fsModule, pathModule, backupDir);
@@ -104,13 +110,13 @@ export async function listPreUpdateBackups(): Promise<BackupEntry[]> {
         (e): e is typeof e & { name: string } =>
           typeof e.name === 'string' &&
           e.name.startsWith('pre-update-backup-') &&
-          e.name.endsWith('.db')
+          e.name.endsWith(BACKUP_EXTENSION)
       )
       .map((e) => {
-        // filename: pre-update-backup-2026-07-20T21-57-53-679Z.db
+        // filename: pre-update-backup-2026-07-20T21-57-53-679Z.json
         const raw = e.name
           .replace('pre-update-backup-', '')
-          .replace('.db', '')
+          .replace(BACKUP_EXTENSION, '')
           // restore colons that were replaced with dashes in ISO positions
           .replace(
             /(\d{4}-\d{2}-\d{2}T\d{2})-(\d{2})-(\d{2})-(\d{3}Z)/,
@@ -125,32 +131,39 @@ export async function listPreUpdateBackups(): Promise<BackupEntry[]> {
 }
 
 /**
- * Restore a pre-update backup by overwriting the active database file.
+ * Restore a pre-update backup through the validated, atomic import.
  * The caller must relaunch the app after this returns success.
  */
 export async function restoreFromBackup(
-  filename: string
+  filename: string,
+  importData: (data: unknown) => Promise<unknown>,
+  encryptionKey: Uint8Array | null
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const fsModule = await import('@tauri-apps/plugin-fs');
     const pathModule = await import('@tauri-apps/api/path');
 
     const appDir = await pathModule.appLocalDataDir();
-    const fluxbyDir = await pathModule.join(appDir, 'fluxby');
     const backupPath = await pathModule.join(
-      fluxbyDir,
+      appDir,
+      'fluxby',
       BACKUP_DIR_NAME,
       filename
     );
-    const dbPath = await pathModule.join(fluxbyDir, 'fluxby.db');
 
     const backupExists = await fsModule.exists(backupPath);
     if (!backupExists) {
       return { success: false, error: 'Backup file not found' };
     }
 
-    const backupBytes = await fsModule.readFile(backupPath);
-    await fsModule.writeFile(dbPath, backupBytes);
+    const content: unknown = JSON.parse(
+      new TextDecoder().decode(await fsModule.readFile(backupPath))
+    );
+    await importData(
+      encryptionKey && isEncryptedBackup(content)
+        ? await decryptBackup(content, backupPassword(encryptionKey))
+        : content
+    );
 
     return { success: true };
   } catch (err) {
@@ -176,7 +189,7 @@ async function pruneOldBackups(
         (e): e is typeof e & { name: string } =>
           typeof e.name === 'string' &&
           e.name.startsWith('pre-update-backup-') &&
-          e.name.endsWith('.db')
+          e.name.endsWith(BACKUP_EXTENSION)
       )
       .map((e) => e.name)
       .sort(); // alphabetical = chronological for ISO timestamps

@@ -204,25 +204,20 @@ export interface TranslationKeys {
     hidePassword: string;
     createPassword: string;
     unlock: string;
-    useBiometric: string;
     wrongPassword: string;
     passwordTooShort: string;
     passwordsNoMatch: string;
     setupError: string;
     unlockError: string;
-    biometricFailed: string;
-    biometricError: string;
     changePassword: string;
     currentPassword: string;
-    enableBiometric: string;
-    disableBiometric: string;
     autoLockTimeout: string;
-    passwordChanged: string;
-    biometricEnabled: string;
-    biometricDisabled: string;
+    autoLockDescription: string;
+    autoLockMinutes: string;
+    autoLockNever: string;
+    autoLockSaved: string;
+    autoLockSaveError: string;
     lockNow: string;
-    securitySettings: string;
-    minutes: string;
     forgotPassword: string;
     forgotPasswordDialogTitle: string;
     forgotPasswordDialogDescription: string;
@@ -263,9 +258,6 @@ export interface TranslationKeys {
     };
   };
   updater: {
-    title: string;
-    description: string;
-    webDescription: string;
     checking: string;
     upToDate: string;
     newVersionAvailable: string;
@@ -283,8 +275,6 @@ export interface TranslationKeys {
     installComplete: string;
     errorOccurred: string;
     clickToCheck: string;
-    lastChecked: string;
-    backgroundCheckEnabled: string;
     backingUp: string;
     backupFailed: string;
     installAnyway: string;
@@ -1780,12 +1770,6 @@ export interface TranslationKeys {
     devices: string;
     retryInit: string;
     generateCode: string;
-    connectivityTest: string;
-    note: string;
-    targetPeerId: string;
-    payload: string;
-    ping: string;
-    milliseconds: string;
     entries: string;
     errors: string;
     warnings: string;
@@ -1794,14 +1778,11 @@ export interface TranslationKeys {
     clear: string;
     noLogEntries: string;
     pairedDevices: string;
-    test: string;
     all: string;
     debug: string;
     info: string;
     warn: string;
     error: string;
-    sendingPing: string;
-    failedPing: string;
   };
   spotlight: {
     searchPlaceholder: string;
@@ -2073,25 +2054,21 @@ export const nl: TranslationKeys = {
     hidePassword: 'Wachtwoord verbergen',
     createPassword: 'Wachtwoord aanmaken',
     unlock: 'Ontgrendelen',
-    useBiometric: 'Gebruik biometrisch',
     wrongPassword: 'Onjuist wachtwoord',
     passwordTooShort: 'Wachtwoord moet minimaal 8 tekens bevatten',
     passwordsNoMatch: 'Wachtwoorden komen niet overeen',
     setupError: 'Fout bij instellen hoofdwachtwoord',
     unlockError: 'Fout bij ontgrendelen',
-    biometricFailed: 'Biometrische authenticatie mislukt',
-    biometricError: 'Biometrische fout',
     changePassword: 'Wachtwoord wijzigen',
     currentPassword: 'Huidig wachtwoord',
-    enableBiometric: 'Biometrisch inschakelen',
-    disableBiometric: 'Biometrisch uitschakelen',
     autoLockTimeout: 'Automatisch vergrendelen na',
-    passwordChanged: 'Wachtwoord gewijzigd',
-    biometricEnabled: 'Biometrisch ingeschakeld',
-    biometricDisabled: 'Biometrisch uitgeschakeld',
+    autoLockDescription:
+      'Vergrendelt Fluxby als je het een tijd niet gebruikt.',
+    autoLockMinutes: '{count} minuten',
+    autoLockNever: 'Nooit',
+    autoLockSaved: 'Automatische vergrendeling opgeslagen',
+    autoLockSaveError: 'Automatische vergrendeling kon niet worden opgeslagen',
     lockNow: 'Nu vergrendelen',
-    securitySettings: 'Beveiligingsinstellingen',
-    minutes: 'minuten',
     forgotPassword: 'Wachtwoord vergeten?',
     forgotPasswordDialogTitle: 'Lokale gegevens resetten?',
     forgotPasswordDialogDescription:
@@ -2138,9 +2115,6 @@ export const nl: TranslationKeys = {
     },
   },
   updater: {
-    title: 'Software updates',
-    description: 'Controleer en installeer app updates',
-    webDescription: 'Controleer op app updates',
     checking: 'Controleren op updates...',
     upToDate: 'Je hebt de nieuwste versie',
     newVersionAvailable: 'Versie {version} is beschikbaar',
@@ -2158,8 +2132,6 @@ export const nl: TranslationKeys = {
     installComplete: 'Update geïnstalleerd! Herstarten...',
     errorOccurred: 'Er is een fout opgetreden',
     clickToCheck: 'Klik om te controleren op updates',
-    lastChecked: 'Laatst gecontroleerd: {time}',
-    backgroundCheckEnabled: 'Automatische controle elke 4 uur',
     backingUp: 'Database back-up maken...',
     backupFailed: 'Database back-up mislukt. Update geannuleerd.',
     installAnyway: 'Toch installeren',
@@ -3983,12 +3955,6 @@ export const nl: TranslationKeys = {
     devices: 'apparaten',
     retryInit: 'Opnieuw initialiseren',
     generateCode: 'Koppelcode genereren',
-    connectivityTest: 'Verbindingstest (gesimuleerd)',
-    note: 'Deze pingtest is alleen gesimuleerd en dient voor foutopsporingslogs. Test de echte verbinding met de knop "Apparaat koppelen" en een koppelcode.',
-    targetPeerId: 'Doel-peer-ID',
-    payload: 'Berichtinhoud',
-    ping: 'Ping',
-    milliseconds: 'ms',
     entries: 'logregels',
     errors: 'fouten',
     warnings: 'waarschuwingen',
@@ -3997,14 +3963,11 @@ export const nl: TranslationKeys = {
     clear: 'Wissen',
     noLogEntries: 'Geen logregels',
     pairedDevices: 'Gekoppelde apparaten',
-    test: 'Test',
     all: 'Alles',
     debug: 'Foutopsporing',
     info: 'Info',
     warn: 'Waarschuwing',
     error: 'Fout',
-    sendingPing: 'PING verzenden naar {peerId}',
-    failedPing: 'Ping verzenden mislukt: {error}',
   },
   spotlight: {
     searchPlaceholder: 'Zoeken...',

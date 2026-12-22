@@ -8,6 +8,10 @@ const database = vi.hoisted(() => ({
   getSingleton: vi.fn(),
   resetSingletons: vi.fn(),
 }));
+const storage = vi.hoisted(() => ({ encrypting: false }));
+vi.mock('../../packages/database/src/encrypted-indexeddb', () => ({
+  isEncryptingDatabase: () => storage.encrypting,
+}));
 vi.mock('../../packages/database/src/database', () => ({
   Database: database,
 }));
@@ -57,5 +61,18 @@ describe('database initialization timeout cleanup', () => {
     database.getSingleton.mockResolvedValueOnce(instance);
     expect(await createDatabase({ environment: 'node' })).toBe(instance);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('lets the one-time encryption of a large database finish', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    database.getSingleton.mockReturnValue(new Promise(() => undefined));
+    storage.encrypting = true;
+    const failed = vi.fn();
+    void createDatabase({ environment: 'node' }).catch(failed);
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(failed).not.toHaveBeenCalled();
+    storage.encrypting = false;
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(failed).toHaveBeenCalledTimes(1);
   });
 });

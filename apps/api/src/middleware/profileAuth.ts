@@ -106,16 +106,3 @@ export function verifyBudgetProfile(
 ): boolean {
   return verifyEntityBelongsToProfile('budgets', budgetId, profileId);
 }
-
-/**
- * Get all account IDs belonging to a profile
- * Useful for filtering transactions by profile
- */
-export function getProfileAccountIds(profileId: number): number[] {
-  const rows = queryOne<{ ids: string }>(
-    `SELECT GROUP_CONCAT(id) as ids FROM accounts WHERE profile_id = ?`,
-    [profileId]
-  );
-  if (!rows?.ids) return [];
-  return rows.ids.split(',').map((id) => parseInt(id, 10));
-}

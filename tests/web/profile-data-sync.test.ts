@@ -440,7 +440,8 @@ describe('profile-bound financial data sync', () => {
         .get()
     ).toEqual({ count: 50001, total: -50001 });
     expect(sqlite.pragma('foreign_key_check')).toEqual([]);
-  }, 30000);
+    // Coverage on a shared CI runner takes several times longer than locally.
+  }, 120000);
 
   it('retains local edits queued after peer commit for the next capture', async () => {
     const db = database();

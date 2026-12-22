@@ -77,26 +77,3 @@ export function useOPFSSetting<T>(
 
   return [value, update, remove, isLoading];
 }
-
-/**
- * Check if OPFS is available in the current environment
- */
-export function isOPFSAvailable(): boolean {
-  return (
-    typeof navigator !== 'undefined' &&
-    'storage' in navigator &&
-    'getDirectory' in navigator.storage
-  );
-}
-
-/**
- * Helper to get a sync initial value for a setting
- * Falls back to defaultValue if cache not initialized or value not found
- */
-export function getInitialOPFSSetting<T>(key: string, defaultValue: T): T {
-  if (isSettingsCacheInitialized()) {
-    const cached = readFromOPFSSync<T>(key);
-    return cached ?? defaultValue;
-  }
-  return defaultValue;
-}

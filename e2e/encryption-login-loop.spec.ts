@@ -9,12 +9,9 @@
  *     -> jRead returned SQLITE_IOERR_READ -> DB error -> page reload
  *     -> lock screen reappeared -> infinite loop
  *
- * ⚠️  OPFS COVERAGE GAP
- * This test runs against http://localhost:5177 where `shouldUseOPFS` is false
- * (localhost is treated as dev mode → IDB is used instead of OPFS).
- * As a result, EncryptionVFS is never loaded here and the OPFS-specific paths
- * (needsReopen reload, migrateToEncrypted, jFileControl sync fix, decryptPage
- * throw-on-auth-failure, getSingleton OPFS no-reload guard) are NOT exercised.
+ * This test runs on localhost, which keeps its encrypted database in IndexedDB
+ * like the desktop app. The web app at fluxby.app uses OPFS instead; see
+ * opfs-encryption-recovery.spec.ts for that storage.
  *
  * To exercise the deployed OPFS path with this test, use the external-target option:
  *   PLAYWRIGHT_BASE_URL=https://fluxby.app npx playwright test e2e/encryption-login-loop.spec.ts

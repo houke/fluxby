@@ -1,5 +1,6 @@
 import Papa from 'papaparse';
 import {
+  parseImportDate,
   parseEuropeanNumber,
   parseINGDate,
   formatDateISO,
@@ -70,47 +71,6 @@ export function parseGenericCSV(csvContent: string): GenericCSVResult {
 }
 
 /**
- * Parse various date formats to ISO date string
- */
-function parseFlexibleDate(value: string): string | null {
-  if (!value) return null;
-
-  const cleaned = value.trim();
-
-  // Try YYYYMMDD (ING format)
-  if (/^\d{8}$/.test(cleaned)) {
-    const date = parseINGDate(cleaned);
-    return formatDateISO(date);
-  }
-
-  // Try DD-MM-YYYY or DD/MM/YYYY
-  const euMatch = cleaned.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
-  if (euMatch) {
-    const [, day, month, year] = euMatch;
-    const date = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
-    return formatDateISO(date);
-  }
-
-  // Try YYYY-MM-DD (ISO format)
-  const isoMatch = cleaned.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
-  if (isoMatch) {
-    const [, year, month, day] = isoMatch;
-    const date = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
-    return formatDateISO(date);
-  }
-
-  // Try MM/DD/YYYY (US format)
-  const usMatch = cleaned.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (usMatch) {
-    const [, month, day, year] = usMatch;
-    const date = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
-    return formatDateISO(date);
-  }
-
-  return null;
-}
-
-/**
  * Parse various amount formats
  */
 function parseFlexibleAmount(value: string): number | null {
@@ -173,7 +133,7 @@ export async function convertGenericToTransactions(
 
   for (let index = 0; index < rows.length; index++) {
     const row = rows[index];
-    const dateStr = parseFlexibleDate(row[mapping.date]);
+    const dateStr = parseImportDate(row[mapping.date]);
     let amount = parseFlexibleAmount(row[mapping.amount]);
     const description = row[mapping.description]?.trim() || '';
     // 'iban' in mapping = user's own account IBAN (Rekening)
@@ -418,22 +378,4 @@ export async function convertINGToTransactions(
     });
   }
   return results;
-}
-
-export function detectDuplicates(
-  transactions: TransactionCreate[],
-  existingHashes: Set<string>
-): { new: TransactionCreate[]; duplicates: TransactionCreate[] } {
-  const newTransactions: TransactionCreate[] = [];
-  const duplicates: TransactionCreate[] = [];
-
-  for (const transaction of transactions) {
-    if (existingHashes.has(transaction.importHash)) {
-      duplicates.push(transaction);
-    } else {
-      newTransactions.push(transaction);
-    }
-  }
-
-  return { new: newTransactions, duplicates };
 }

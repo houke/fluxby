@@ -3,7 +3,8 @@ import { query, queryOne, run } from '../db/index.js';
 import type { Category } from '@fluxby/shared';
 import {
   getEffectiveProfileId,
-  // verifyCategoryProfile is available for future use
+  verifyCategoryProfile,
+  verifyEntityBelongsToProfile,
 } from '../middleware/profileAuth.js';
 import { SEED_CATEGORIES, getCategoriesForLanguage } from '../db/seed-data.js';
 import {
@@ -241,6 +242,7 @@ router.get('/', (req, res) => {
 // Note: this must be registered BEFORE the '/:id' route so '/suggest' is not interpreted as an id
 router.get('/suggest', (req, res) => {
   try {
+    const profileId = getEffectiveProfileId(req);
     const merchantName = (req.query.merchant as string)?.toLowerCase();
     if (!merchantName) {
       return res.json({ success: true, data: null });
@@ -256,11 +258,12 @@ router.get('/suggest', (req, res) => {
       SELECT cr.category_id, c.name as category_name, c.icon as category_icon
       FROM category_rules cr
       JOIN categories c ON cr.category_id = c.id
-      WHERE ? LIKE '%' || LOWER(cr.pattern) || '%'
+      WHERE cr.profile_id = ?
+      AND ? LIKE '%' || LOWER(cr.pattern) || '%'
       ORDER BY cr.priority DESC
       LIMIT 1
     `,
-      [merchantName]
+      [profileId, merchantName]
     );
 
     if (rule) {
@@ -286,13 +289,14 @@ router.get('/suggest', (req, res) => {
       SELECT t.category_id, c.name as category_name, c.icon as category_icon, COUNT(*) as count
       FROM transactions t
       JOIN categories c ON t.category_id = c.id
-      WHERE LOWER(t.merchant_name) LIKE ?
+      WHERE t.account_id IN (SELECT id FROM accounts WHERE profile_id = ?)
+      AND LOWER(t.merchant_name) LIKE ?
       AND t.category_id IS NOT NULL
       GROUP BY t.category_id
       ORDER BY count DESC
       LIMIT 1
     `,
-      [`%${merchantName.split(' ')[0]}%`]
+      [profileId, `%${merchantName.split(' ')[0]}%`]
     );
 
     if (similar && similar.count >= 1) {
@@ -459,9 +463,10 @@ router.post('/seed', (req, res) => {
 router.get('/:id', (req, res) => {
   try {
     const id = parseInt(req.params.id);
-    const row = queryOne<DBCategory>('SELECT * FROM categories WHERE id = ?', [
-      id,
-    ]);
+    const row = queryOne<DBCategory>(
+      'SELECT * FROM categories WHERE id = ? AND profile_id = ?',
+      [id, getEffectiveProfileId(req)]
+    );
 
     if (!row) {
       return res
@@ -602,6 +607,11 @@ router.delete('/', (req, res) => {
 router.patch('/:id', validate(updateCategorySchema), (req, res) => {
   try {
     const id = parseInt(req.params.id);
+    if (!verifyCategoryProfile(id, getEffectiveProfileId(req))) {
+      return res
+        .status(404)
+        .json({ success: false, error: 'Category not found' });
+    }
     const { name, parentId, icon, color, description } = req.body;
 
     const updates: string[] = [];
@@ -645,6 +655,11 @@ router.patch('/:id', validate(updateCategorySchema), (req, res) => {
 router.delete('/:id', (req, res) => {
   try {
     const id = parseInt(req.params.id);
+    if (!verifyCategoryProfile(id, getEffectiveProfileId(req))) {
+      return res
+        .status(404)
+        .json({ success: false, error: 'Category not found' });
+    }
 
     // Find all subcategories (children of this category)
     const subcategories = query<{ id: number }>(
@@ -710,12 +725,16 @@ router.get('/rules/all', (req, res) => {
   try {
     const rows = query<
       DBCategoryRule & { category_name: string; category_icon: string }
-    >(`
+    >(
+      `
       SELECT cr.*, c.name as category_name, c.icon as category_icon
       FROM category_rules cr
       JOIN categories c ON cr.category_id = c.id
+      WHERE cr.profile_id = ?
       ORDER BY cr.priority DESC, cr.pattern
-    `);
+    `,
+      [getEffectiveProfileId(req)]
+    );
     res.json({
       success: true,
       data: rows.map((r) => ({
@@ -821,6 +840,15 @@ router.post('/rules', validate(createCategoryRuleSchema), (req, res) => {
 router.delete('/rules/:id', (req, res) => {
   try {
     const id = parseInt(req.params.id);
+    if (
+      !verifyEntityBelongsToProfile(
+        'category_rules',
+        id,
+        getEffectiveProfileId(req)
+      )
+    ) {
+      return res.status(404).json({ success: false, error: 'Rule not found' });
+    }
     run('DELETE FROM category_rules WHERE id = ?', [id]);
     res.json({ success: true });
   } catch (error) {
@@ -891,84 +919,6 @@ router.post('/rules/:id/apply', (req, res) => {
     res
       .status(500)
       .json({ success: false, error: 'Failed to apply category rule' });
-  }
-});
-
-// GET suggested category for a merchant name
-router.get('/suggest', (req, res) => {
-  try {
-    const merchantName = (req.query.merchant as string)?.toLowerCase();
-    if (!merchantName) {
-      return res.json({ success: true, data: null });
-    }
-
-    // Check category rules
-    const rule = queryOne<{
-      category_id: number;
-      category_name: string;
-      category_icon: string;
-    }>(
-      `
-      SELECT cr.category_id, c.name as category_name, c.icon as category_icon
-      FROM category_rules cr
-      JOIN categories c ON cr.category_id = c.id
-      WHERE ? LIKE '%' || LOWER(cr.pattern) || '%'
-      ORDER BY cr.priority DESC
-      LIMIT 1
-    `,
-      [merchantName]
-    );
-
-    if (rule) {
-      return res.json({
-        success: true,
-        data: {
-          categoryId: rule.category_id,
-          categoryName: rule.category_name,
-          categoryIcon: rule.category_icon,
-          source: 'rule',
-        },
-      });
-    }
-
-    // Fallback: find most common category for similar merchant names
-    const similar = queryOne<{
-      category_id: number;
-      category_name: string;
-      category_icon: string;
-      count: number;
-    }>(
-      `
-      SELECT t.category_id, c.name as category_name, c.icon as category_icon, COUNT(*) as count
-      FROM transactions t
-      JOIN categories c ON t.category_id = c.id
-      WHERE LOWER(t.merchant_name) LIKE ?
-      AND t.category_id IS NOT NULL
-      GROUP BY t.category_id
-      ORDER BY count DESC
-      LIMIT 1
-    `,
-      [`%${merchantName.split(' ')[0]}%`]
-    );
-
-    if (similar && similar.count >= 1) {
-      return res.json({
-        success: true,
-        data: {
-          categoryId: similar.category_id,
-          categoryName: similar.category_name,
-          categoryIcon: similar.category_icon,
-          source: 'history',
-        },
-      });
-    }
-
-    res.json({ success: true, data: null });
-  } catch (error) {
-    console.error('Error suggesting category:', error);
-    res
-      .status(500)
-      .json({ success: false, error: 'Failed to suggest category' });
   }
 });
 

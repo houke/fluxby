@@ -43,6 +43,7 @@ import {
   type Question,
 } from './typesafe-client';
 import {
+  parseImportDate,
   addDaysToDateOnly,
   addMonthsToDateOnly,
   diffDateOnlyInDays,
@@ -5190,7 +5191,7 @@ export function createDataService(db: FinancialDatabase) {
                 ownAccountIbans,
               },
               {
-                parseDate: (val) => this._parseFlexibleDate(val),
+                parseDate: (val) => parseImportDate(val),
                 parseAmount: (val) => this._parseFlexibleAmount(val),
                 applyCleanupRules: (name) =>
                   this._applyCleanupRulesToName(name, cleanupRules),
@@ -5269,7 +5270,7 @@ export function createDataService(db: FinancialDatabase) {
                 ownAccountIbans,
               },
               {
-                parseDate: (val) => this._parseFlexibleDate(val),
+                parseDate: (val) => parseImportDate(val),
                 parseAmount: (val) => this._parseFlexibleAmount(val),
                 applyCleanupRules: (name) =>
                   this._applyCleanupRulesToName(name, cleanupRules),
@@ -5331,17 +5332,7 @@ export function createDataService(db: FinancialDatabase) {
             // Generic processing
             const dateStr = row[mapping.date];
             // Use AI-detected format for ambiguous DD/MM vs MM/DD dates
-            let date: string | null = null;
-            if (
-              aiDateFormat === 'mdy' &&
-              /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateStr ?? '')
-            ) {
-              const parts = (dateStr ?? '').split('/');
-              const d = new Date(+parts[2], +parts[0] - 1, +parts[1]);
-              date = isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
-            } else {
-              date = this._parseFlexibleDate(dateStr);
-            }
+            const date = parseImportDate(dateStr, aiDateFormat ?? 'dmy');
             if (!date) {
               skippedRows.push({
                 rowIndex: i + 1,
@@ -5707,35 +5698,6 @@ export function createDataService(db: FinancialDatabase) {
     },
 
     // Helper methods for CSV import
-    _parseFlexibleDate(value: string): string | null {
-      if (!value) return null;
-      const cleaned = value.trim();
-
-      // YYYYMMDD
-      if (/^\d{8}$/.test(cleaned)) {
-        const year = cleaned.slice(0, 4);
-        const month = cleaned.slice(4, 6);
-        const day = cleaned.slice(6, 8);
-        return `${year}-${month}-${day}`;
-      }
-
-      // DD-MM-YYYY or DD/MM/YYYY
-      const euMatch = cleaned.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
-      if (euMatch) {
-        const [, day, month, year] = euMatch;
-        return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-      }
-
-      // YYYY-MM-DD
-      const isoMatch = cleaned.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
-      if (isoMatch) {
-        const [, year, month, day] = isoMatch;
-        return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-      }
-
-      return null;
-    },
-
     _parseFlexibleAmount(value: string): number | null {
       if (!value) return null;
       let cleaned = value.trim();

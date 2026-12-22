@@ -188,10 +188,6 @@ export function parseFinancialBackup(input: unknown): ParsedBackup {
   };
 }
 
-export function previewFinancialBackup(input: unknown): BackupPreview {
-  const backup = parseFinancialBackup(input);
-  return preview(backup, []);
-}
 function preview(
   backup: ParsedBackup,
   missingTables: string[],

@@ -2,7 +2,6 @@ import { z } from 'zod';
 import {
   ibanSchema,
   nameSchema,
-  idParamSchema,
   MAX_NAME_LENGTH,
   MAX_DESCRIPTION_LENGTH,
   MAX_NOTES_LENGTH,
@@ -78,13 +77,6 @@ export const updateAddressBookEntrySchema = z
   });
 
 /**
- * Address book entry ID parameter
- */
-export const addressBookIdParamSchema = z.object({
-  id: idParamSchema,
-});
-
-/**
  * Add IBAN to contact request body
  * POST /api/addressbook/:id/ibans
  */
@@ -150,16 +142,6 @@ export const mergeContactsSchema = z.object({
     .max(MAX_NAME_LENGTH, `Name cannot exceed ${MAX_NAME_LENGTH} characters`)
     .optional(),
 });
-
-/**
- * Merge duplicates request body (auto-merge)
- * POST /api/addressbook/merge-duplicates
- */
-export const mergeDuplicatesSchema = z
-  .object({
-    autoMerge: z.boolean().optional().default(false),
-  })
-  .optional();
 
 /**
  * Split contact request body

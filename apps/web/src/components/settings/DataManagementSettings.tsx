@@ -79,7 +79,8 @@ export function DataManagementSettings({
   const { t } = useLanguage();
   const queryClient = useQueryClient();
   const confirm = useConfirm();
-  const { isEncryptionEnabled, verifyPassword } = useEncryption();
+  const { isEncryptionEnabled, verifyPassword, encryptionKey } =
+    useEncryption();
   const toast = useToast();
   const setDataNotice = (notice: {
     type: 'success' | 'error' | 'warning';
@@ -176,7 +177,11 @@ export function DataManagementSettings({
 
     setLoadingAction('restore');
     try {
-      const result = await restoreFromBackup(selectedBackup);
+      const result = await restoreFromBackup(
+        selectedBackup,
+        (data) => api.importAll(data),
+        encryptionKey
+      );
       if (!result.success) {
         setDataNotice({
           type: 'error',

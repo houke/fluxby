@@ -17,23 +17,8 @@ export * from './environment.js';
 export * from './migrations/index.js';
 export * from './migrations/runner.js';
 
-// Error handling
-export * from './errors.js';
-
-// Offline support
-export * from './offline.js';
-
-// Backup and restore
-export * from './backup.js';
-
-// Session management
-export * from './session.js';
-
 // OPFS Settings Storage
 export * from './opfs-settings.js';
-
-// Sync adapter for peer-to-peer sync
-export * from './sync-adapter.js';
 
 // Factory function for creating database instance
 export {
@@ -45,3 +30,4 @@ export {
   isDatabaseInstanceReady,
   type DatabaseConfig,
 } from './factory.js';
+export { isEncryptingDatabase } from './encrypted-indexeddb.js';

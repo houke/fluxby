@@ -1,6 +1,6 @@
 [package]
 name = "fluxby"
-version = "1.15.0"
+version = "1.16.0"
 description = "Fluxby - Lokale financiële visualisatie app"
 authors = ["Fluxby"]
 license = "MIT"
@@ -17,7 +17,6 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-fs = "2"
-tauri-plugin-dialog = "2"
 tauri-plugin-shell = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"

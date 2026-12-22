@@ -1,10 +1,41 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   parseASNAmount,
   parseASNDate,
   mapASNPaymentType,
 } from '../../apps/web/src/lib/importers/asn-importer';
-import { parseGenericCSV } from '@fluxby/core';
+import type {
+  PreviewResult,
+  WorkerMessage,
+  WorkerResponse,
+} from '@/workers/import-worker';
+
+const workerScope = {
+  postMessage: vi.fn<(message: WorkerResponse) => void>(),
+  onmessage: null as
+    ((event: MessageEvent<WorkerMessage>) => Promise<void>) | null,
+};
+
+/** Preview a file with the worker the import page uses. */
+async function preview(csvContent: string): Promise<PreviewResult> {
+  await workerScope.onmessage?.({
+    isTrusted: true,
+    data: { type: 'parse', payload: { csvContent } },
+  } as MessageEvent<WorkerMessage>);
+  const response = workerScope.postMessage.mock.calls
+    .map(([message]) => message)
+    .find((message) => message.type === 'preview');
+  if (!response) throw new Error('Worker did not return a preview');
+  return response.data as PreviewResult;
+}
+
+beforeEach(async () => {
+  vi.resetModules();
+  workerScope.postMessage.mockClear();
+  vi.stubGlobal('self', workerScope);
+  await import('@/workers/import-worker');
+});
+afterEach(() => vi.unstubAllGlobals());
 
 describe('ASN Bank Integration', () => {
   describe('parseASNAmount', () => {
@@ -150,22 +181,22 @@ describe('ASN Bank Integration', () => {
   });
 
   describe('ASN CSV delimiter detection', () => {
-    it('detects semicolon delimiter in ASN format', () => {
+    it('detects semicolon delimiter in ASN format', async () => {
       const csv = `"Datum";"Je rekening";"Van / naar";"Naam";"Saldo voor boeking";"Bedrag bij / af";"Type";"Omschrijving"
 "01-01-2024";"NL91ASNB0123456789";"NL01TEST9876543210";"Test Shop";"1.000,00";"10,50";"bea";"Betaling voor aankoop"`;
 
-      const result = parseGenericCSV(csv);
+      const result = await preview(csv);
       expect(result.headers).toContain('Datum');
       expect(result.headers).toContain('Saldo voor boeking');
       expect(result.headers).toContain('Bedrag bij / af');
       expect(result.totalRows).toBe(1);
     });
 
-    it('detects comma delimiter when ASN file uses commas', () => {
+    it('detects comma delimiter when ASN file uses commas', async () => {
       const csv = `"Datum","Je rekening","Van / naar","Naam","Saldo voor boeking","Bedrag bij / af","Type","Omschrijving"
 "01-01-2024","NL91ASNB0123456789","NL01TEST9876543210","Test Shop","1000.00","10.50","bea","Betaling voor aankoop"`;
 
-      const result = parseGenericCSV(csv);
+      const result = await preview(csv);
       expect(result.headers).toContain('Datum');
       expect(result.headers).toContain('Saldo voor boeking');
       expect(result.headers).toContain('Bedrag bij / af');
@@ -219,12 +250,12 @@ describe('ASN Bank Integration', () => {
   });
 
   describe('Full ASN CSV parsing', () => {
-    it('parses complete ASN CSV row correctly', () => {
+    it('parses complete ASN CSV row correctly', async () => {
       const csv = `"Datum";"Je rekening";"Van / naar";"Naam";"Adres";"Postcode";"Woonplaats";"Valuta saldo";"Saldo voor boeking";"Valuta";"Bedrag bij / af";"Verwerkingsdatum";"Valutadatum";"Code";"Type";"Volgnummer";"Betalingskenmerk";"Omschrijving";"Afschriftnummer"
 "15-01-2024";"NL91ASNB0123456789";"NL01TEST9876543210";"Albert Heijn";"Hoofdstraat 1";"1234 AB";"Amsterdam";"EUR";"2.500,00";"EUR";"-25,50";"15-01-2024";"15-01-2024";"1234";"bea";"0001";"123456789";"Boodschappen";"001"`;
 
-      const result = parseGenericCSV(csv);
-      const row = result.rows[0];
+      const result = await preview(csv);
+      const row = result.sampleRows[0];
 
       expect(row['Datum']).toBe('15-01-2024');
       expect(row['Je rekening']).toBe('NL91ASNB0123456789');
@@ -237,12 +268,12 @@ describe('ASN Bank Integration', () => {
       expect(row['Omschrijving']).toBe('Boodschappen');
     });
 
-    it('handles positive income transaction', () => {
+    it('handles positive income transaction', async () => {
       const csv = `"Datum";"Je rekening";"Van / naar";"Naam";"Saldo voor boeking";"Bedrag bij / af";"Type";"Omschrijving"
 "10-01-2024";"NL91ASNB0123456789";"NL01TEST9876543210";"Werkgever BV";"5.000,00";"2.500,00";"ovs";"Salaris januari"`;
 
-      const result = parseGenericCSV(csv);
-      const row = result.rows[0];
+      const result = await preview(csv);
+      const row = result.sampleRows[0];
 
       // Verify amount is positive (income)
       const amount = parseASNAmount(row['Bedrag bij / af']);
@@ -250,12 +281,12 @@ describe('ASN Bank Integration', () => {
       expect(amount).toBeGreaterThan(0);
     });
 
-    it('handles negative expense transaction', () => {
+    it('handles negative expense transaction', async () => {
       const csv = `"Datum";"Je rekening";"Van / naar";"Naam";"Saldo voor boeking";"Bedrag bij / af";"Type";"Omschrijving"
 "10-01-2024";"NL91ASNB0123456789";"NL01TEST9876543210";"Huur BV";"5.000,00";"-1.200,00";"iom";"Huur januari"`;
 
-      const result = parseGenericCSV(csv);
-      const row = result.rows[0];
+      const result = await preview(csv);
+      const row = result.sampleRows[0];
 
       // Verify amount is negative (expense)
       const amount = parseASNAmount(row['Bedrag bij / af']);

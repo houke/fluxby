@@ -13,6 +13,7 @@ import {
   getDatabaseInstance,
   resetDatabase,
   closeAndResetForReinit,
+  isEncryptingDatabase,
   type Database,
 } from '@fluxby/database';
 import { Loader2, RefreshCw, AlertCircle } from 'lucide-react';
@@ -182,22 +183,18 @@ export function DatabaseProvider({ children }: DatabaseProviderProps) {
       // the existing instance has no encryption. Close it and reopen with the key so
       // the database file is properly encrypted from the start — avoiding the
       // "unencrypted DB detected" security error and page-reload loop on every restart.
-      // Reload only for OPFS environments: OPFS uses EncryptionVFS, so the
-      // unencrypted file must be migrated on the next load. IDB does NOT use
-      // EncryptionVFS (Asyncify incompatibility), so no reload is needed there.
-      const willUseOPFS =
-        typeof window !== 'undefined' &&
-        !('__TAURI__' in window) &&
-        window.location.hostname !== 'localhost' &&
-        window.location.hostname !== '127.0.0.1' &&
-        typeof navigator !== 'undefined' &&
-        'storage' in navigator &&
-        'getDirectory' in navigator.storage;
+      // Without persistent storage the database only lives in memory, and
+      // reopening it would lose the data entered so far.
+      const isPersistent =
+        typeof indexedDB !== 'undefined' ||
+        (typeof navigator !== 'undefined' &&
+          'storage' in navigator &&
+          'getDirectory' in navigator.storage);
 
       const needsReopen =
         encryptionKey !== null &&
         dbOpenedWithKeyRef.current === false &&
-        willUseOPFS;
+        isPersistent;
       if (needsReopen) {
         devLog(
           'DB was opened without encryption but key is now set — reopening with encryption'
@@ -286,12 +283,18 @@ export function DatabaseProvider({ children }: DatabaseProviderProps) {
     setIsLoading(true);
 
     // Show reset button after 15 seconds
-    timeout = setTimeout(() => {
-      if (active) {
-        devLog('Showing reset button (timeout)');
-        setShowResetButton(true);
+    const offerReset = () => {
+      if (!active) return;
+      // Never offer to erase the data while it is being encrypted.
+      if (isEncryptingDatabase()) {
+        setInitStatus('settingUpEncryption');
+        timeout = setTimeout(offerReset, 15000);
+        return;
       }
-    }, 15000);
+      devLog('Showing reset button (timeout)');
+      setShowResetButton(true);
+    };
+    timeout = setTimeout(offerReset, 15000);
 
     // Just call createDatabase - the factory handles singleton, promise tracking, AND timeout
     createDatabase({

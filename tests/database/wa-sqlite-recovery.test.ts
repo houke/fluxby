@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Database } from '../../packages/database/src/wa-sqlite';
 import type { DatabaseOptions } from '../../packages/database/src/types';
+import { emptyIndexedDb } from './empty-indexeddb';
 
 const runtime = vi.hoisted(() => ({ api: {} as Record<string, unknown> }));
 vi.mock('@journeyapps/wa-sqlite/dist/wa-sqlite-async.mjs', () => ({
@@ -10,6 +11,12 @@ vi.mock('@journeyapps/wa-sqlite', () => ({ Factory: () => runtime.api }));
 vi.mock('@journeyapps/wa-sqlite/src/examples/OPFSAnyContextVFS.js', () => ({
   OPFSAnyContextVFS: {
     create: async (name: string) => ({ name, jWrite: async () => 0 }),
+  },
+}));
+
+vi.mock('@journeyapps/wa-sqlite/src/examples/IDBBatchAtomicVFS.js', () => ({
+  IDBBatchAtomicVFS: {
+    create: async (name: string) => ({ name, close: () => undefined }),
   },
 }));
 
@@ -59,6 +66,31 @@ afterEach(async () => {
 });
 
 describe('WASM connection retirement and rollback recovery', () => {
+  it('keeps stored data when an IndexedDB database cannot be opened', async () => {
+    const reload = vi.fn();
+    const deleteDatabase = vi.fn(() => {
+      const request: { onsuccess?: () => void } = {};
+      queueMicrotask(() => request.onsuccess?.());
+      return request;
+    });
+    vi.stubGlobal('window', { location: { hostname: 'localhost', reload } });
+    vi.stubGlobal('navigator', {});
+    vi.stubGlobal('indexedDB', {
+      ...emptyIndexedDb(),
+      databases: async () => [{ name: 'idb-fluxby' }],
+      deleteDatabase,
+    });
+    vi.mocked(runtime.api.open_v2 as () => Promise<number>).mockRejectedValue(
+      new Error('sqlite3_open_v2')
+    );
+
+    await expect(Database.getSingleton(options)).rejects.toThrow(
+      'sqlite3_open_v2'
+    );
+    expect(deleteDatabase).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it('keeps cached wrapper close local while remaining wrappers share the active queue', async () => {
     const db = await Database.getSingleton(options);
     const gate = deferred();

@@ -27,10 +27,10 @@ export default defineConfig({
         '**/*.spec.ts',
       ],
       thresholds: {
-        statements: 33,
-        branches: 27,
-        functions: 27,
-        lines: 33,
+        statements: 45,
+        branches: 40,
+        functions: 38,
+        lines: 46,
       },
     },
     setupFiles: ['./tests/setup.ts'],
@@ -41,6 +41,7 @@ export default defineConfig({
       '@api': path.resolve(__dirname, './apps/api/src'),
       '@shared': path.resolve(__dirname, './packages/shared/src'),
       // Resolve workspace packages to source files for testing
+      '@fluxby/shared/utils': path.resolve(packagesPath, 'shared/src/utils.ts'),
       '@fluxby/shared': path.resolve(packagesPath, 'shared/src/index.ts'),
       '@fluxby/database': path.resolve(packagesPath, 'database/src/index.ts'),
       '@fluxby/database/web': path.resolve(

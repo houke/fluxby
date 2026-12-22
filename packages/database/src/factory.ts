@@ -5,6 +5,7 @@
 
 import { Database, type DatabaseOptions } from './database.js';
 import type { StorageAdapterConfig, RuntimeEnvironment } from './types.js';
+import { isEncryptingDatabase } from './encrypted-indexeddb.js';
 import { detectEnvironment } from './environment.js';
 import { dbLog } from './logger.js';
 
@@ -110,7 +111,7 @@ export async function createDatabase(
   // If initialization is already in progress, wait for it WITH TIMEOUT
   if (dbPromise) {
     // Check if promise is stale (stuck from previous failed attempt)
-    if (isPromiseStale()) {
+    if (isPromiseStale() && !isEncryptingDatabase()) {
       dbLog('[DB Factory] Detected stale promise, resetting');
       resetDatabase(true);
     } else if (typeof dbPromise.then !== 'function') {
@@ -124,13 +125,20 @@ export async function createDatabase(
       // Add timeout to prevent infinite wait if the promise is stuck
       let timeoutId: ReturnType<typeof setTimeout> | undefined;
       const timeoutPromise = new Promise<never>((_, reject) => {
-        timeoutId = setTimeout(() => {
-          reject(
-            new Error(
-              `Database initialization timed out after ${INIT_TIMEOUT_MS / 1000}s while waiting for existing promise`
-            )
-          );
-        }, INIT_TIMEOUT_MS);
+        const startTimer = () => {
+          timeoutId = setTimeout(() => {
+            if (isEncryptingDatabase()) {
+              startTimer();
+              return;
+            }
+            reject(
+              new Error(
+                `Database initialization timed out after ${INIT_TIMEOUT_MS / 1000}s while waiting for existing promise`
+              )
+            );
+          }, INIT_TIMEOUT_MS);
+        };
+        startTimer();
       });
 
       try {
@@ -164,13 +172,21 @@ export async function createDatabase(
   const internalPromise = createDatabaseInternal(config);
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
-    timeoutId = setTimeout(() => {
-      reject(
-        new Error(
-          `Database initialization timed out after ${INIT_TIMEOUT_MS / 1000}s`
-        )
-      );
-    }, INIT_TIMEOUT_MS);
+    const startTimer = () => {
+      timeoutId = setTimeout(() => {
+        // The one-time encryption of a large database is allowed to finish.
+        if (isEncryptingDatabase()) {
+          startTimer();
+          return;
+        }
+        reject(
+          new Error(
+            `Database initialization timed out after ${INIT_TIMEOUT_MS / 1000}s`
+          )
+        );
+      }, INIT_TIMEOUT_MS);
+    };
+    startTimer();
   });
 
   dbPromise = Promise.race([internalPromise, timeoutPromise]);

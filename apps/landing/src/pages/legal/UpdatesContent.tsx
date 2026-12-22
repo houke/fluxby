@@ -10,6 +10,8 @@ import {
   FileSpreadsheet,
   FileText,
   Globe,
+  HardDrive,
+  Lock,
   Monitor,
   Palette,
   Plus,
@@ -35,6 +37,49 @@ const UpdatesContent = () => {
   const updatesPage = t.legal?.updatesPage;
 
   const releases = [
+    {
+      version: '1.16.0',
+      date: updatesPage?.v1160Date,
+      title: updatesPage?.v1160Title,
+      description: updatesPage?.v1160Description,
+      features: [
+        {
+          icon: Lock,
+          title: updatesPage?.v1160F1Title,
+          description: updatesPage?.v1160F1Desc,
+        },
+        {
+          icon: Shield,
+          title: updatesPage?.v1160F2Title,
+          description: updatesPage?.v1160F2Desc,
+        },
+        {
+          icon: RefreshCw,
+          title: updatesPage?.v1160F3Title,
+          description: updatesPage?.v1160F3Desc,
+        },
+        {
+          icon: Target,
+          title: updatesPage?.v1160F4Title,
+          description: updatesPage?.v1160F4Desc,
+        },
+        {
+          icon: Settings,
+          title: updatesPage?.v1160F5Title,
+          description: updatesPage?.v1160F5Desc,
+        },
+        {
+          icon: HardDrive,
+          title: updatesPage?.v1160F6Title,
+          description: updatesPage?.v1160F6Desc,
+        },
+        {
+          icon: Wrench,
+          title: updatesPage?.v1160F7Title,
+          description: updatesPage?.v1160F7Desc,
+        },
+      ],
+    },
     {
       version: '1.15.0',
       date: updatesPage?.v1150Date,

@@ -1,6 +1,7 @@
 {
   "name": "@fluxby/database",
-  "version": "1.15.0",
+  "version": "1.16.0",
+  "private": true,
   "description": "Universal database layer for Fluxby - SQLite WASM with storage adapters",
   "type": "module",
   "main": "./dist/index.js",
@@ -35,12 +36,11 @@
   },
   "dependencies": {
     "@fluxby/shared": "*",
-    "@journeyapps/wa-sqlite": "^1.7.2",
-    "peerjs": "^1.5.4"
+    "@journeyapps/wa-sqlite": "^1.7.2"
   },
   "peerDependencies": {
-    "@tauri-apps/api": "^2.12.4",
-    "@tauri-apps/plugin-fs": "^2.7.1"
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-fs": "^2.8.0"
   },
   "peerDependenciesMeta": {
     "@tauri-apps/api": {

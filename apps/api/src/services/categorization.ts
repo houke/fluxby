@@ -140,20 +140,3 @@ export const defaultCategoryPatterns: Array<{
     categoryId: 11,
   },
 ];
-
-export function initializeDefaultRules(): void {
-  const existingRules = getCategoryRules();
-
-  if (existingRules.length === 0) {
-    const { run } = require('../db/index.js');
-
-    defaultCategoryPatterns.forEach((rule, index) => {
-      run(
-        'INSERT INTO category_rules (pattern, category_id, priority) VALUES (?, ?, ?)',
-        [rule.pattern, rule.categoryId, 100 - index]
-      );
-    });
-
-    console.warn('Default category rules initialized');
-  }
-}

@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
     isHydrated: true,
   },
   existing: null as Database | null,
+  encrypting: false,
   createDatabase: vi.fn(),
   closeAndResetForReinit: vi.fn(),
   setGlobalDatabase: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock('@fluxby/database', () => ({
   getDatabaseInstance: () => mocks.existing,
   closeAndResetForReinit: mocks.closeAndResetForReinit,
   resetDatabase: vi.fn(),
+  isEncryptingDatabase: () => mocks.encrypting,
   isSettingsCacheInitialized: () => false,
   readFromOPFSSync: () => null,
 }));
@@ -67,6 +69,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.createDataService.mockReturnValue({});
   mocks.existing = null;
+  mocks.encrypting = false;
   mocks.encryption = {
     isEncryptionEnabled: false,
     isUnlocked: true,
@@ -116,6 +119,20 @@ async function showProvider(strict = false) {
 }
 
 describe('database initialization effect ownership', () => {
+  it('does not offer to erase the data while it is being encrypted', async () => {
+    vi.useFakeTimers();
+    mocks.createDatabase.mockReturnValue(new Promise(() => undefined));
+    mocks.encrypting = true;
+    await showProvider();
+    const reset = () => screen.queryByText(en.common.resetDatabaseAction);
+
+    await act(async () => vi.advanceTimersByTime(60_000));
+    expect(reset()).toBeNull();
+    mocks.encrypting = false;
+    await act(async () => vi.advanceTimersByTime(15_000));
+    expect(reset()).not.toBeNull();
+  });
+
   it('completes the active StrictMode initialization and releases both effect timeouts', async () => {
     vi.useFakeTimers();
     const pending = deferred<Database>();

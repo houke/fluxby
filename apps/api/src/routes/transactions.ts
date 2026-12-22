@@ -4,7 +4,7 @@ import type { Transaction, TransactionFilters } from '@fluxby/shared';
 import { getTransactions } from '../services/analytics.js';
 import {
   getEffectiveProfileId,
-  // verifyTransactionProfile is available for future use
+  verifyTransactionProfile,
 } from '../middleware/profileAuth.js';
 import {
   validate,
@@ -410,6 +410,11 @@ router.post('/', validate(createTransactionSchema), (req, res) => {
 router.patch('/:id', validate(updateTransactionSchema), (req, res) => {
   try {
     const id = parseInt(req.params.id);
+    if (!verifyTransactionProfile(id, getEffectiveProfileId(req))) {
+      return res
+        .status(404)
+        .json({ success: false, error: 'Transaction not found' });
+    }
     const {
       categoryId,
       notes,
@@ -1218,12 +1223,14 @@ router.post('/bulk-categorize', validate(bulkCategorizeSchema), (req, res) => {
     const { transactionIds, categoryId } = req.body;
 
     const placeholders = transactionIds.map(() => '?').join(',');
-    run(
-      `UPDATE transactions SET category_id = ? WHERE id IN (${placeholders})`,
-      [categoryId, ...transactionIds]
+    const { changes } = run(
+      `UPDATE transactions SET category_id = ?
+       WHERE id IN (${placeholders})
+         AND account_id IN (SELECT id FROM accounts WHERE profile_id = ?)`,
+      [categoryId, ...transactionIds, getEffectiveProfileId(req)]
     );
 
-    res.json({ success: true, updated: transactionIds.length });
+    res.json({ success: true, updated: changes });
   } catch (error) {
     console.error('Error bulk categorizing:', error);
     res

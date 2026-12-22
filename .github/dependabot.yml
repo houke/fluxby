@@ -18,6 +18,11 @@ updates:
       - 'dependencies'
       - 'npm'
     groups:
+      # One PR for all security fixes. Separate PRs each stayed vulnerable to
+      # what the others fixed and conflicted with each other in the lockfile.
+      npm-security:
+        applies-to: security-updates
+        patterns: ['*']
       # Group minor and patch updates to reduce PR noise
       dev-dependencies:
         dependency-type: 'development'
@@ -48,6 +53,9 @@ updates:
     labels:
       - 'dependencies'
       - 'github-actions'
+    groups:
+      github-actions:
+        patterns: ['*']
 
   # Cargo (Rust/Tauri)
   - package-ecosystem: 'cargo'
@@ -63,3 +71,12 @@ updates:
     labels:
       - 'dependencies'
       - 'rust'
+    groups:
+      cargo-security:
+        applies-to: security-updates
+        patterns: ['*']
+      cargo:
+        patterns: ['*']
+        update-types:
+          - 'minor'
+          - 'patch'

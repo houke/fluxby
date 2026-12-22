@@ -1,3 +1,8 @@
+// Creating an Intl formatter is far slower than using one, and lists format
+// hundreds of amounts and dates at a time.
+const currencyFormatters = new Map<string, Intl.NumberFormat>();
+const dateOnlyFormatters = new Map<string, Intl.DateTimeFormat>();
+
 /**
  * Format an amount with an explicit currency and locale (Dutch by default).
  */
@@ -6,10 +11,13 @@ export function formatCurrency(
   currency: string = 'EUR',
   locale: string = 'nl-NL'
 ): string {
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency,
-  }).format(amount);
+  const key = `${locale} ${currency}`;
+  let formatter = currencyFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, { style: 'currency', currency });
+    currencyFormatters.set(key, formatter);
+  }
+  return formatter.format(amount);
 }
 
 /**
@@ -32,12 +40,25 @@ export function formatDate(
   const isDateOnlyString =
     typeof date === 'string' && DATE_ONLY_REGEX.test(date);
   const d = typeof date === 'string' ? parseFlexibleDate(date) : date;
-  return new Intl.DateTimeFormat(locale, {
+  const options = {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
-    ...(isDateOnlyString ? { timeZone: 'UTC' } : {}),
-  }).format(d);
+  } as const;
+  // Only the UTC formatter is reused: the others follow the time zone of the
+  // device, which can change while the app is open.
+  if (!isDateOnlyString) {
+    return new Intl.DateTimeFormat(locale, options).format(d);
+  }
+  let formatter = dateOnlyFormatters.get(locale);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, {
+      ...options,
+      timeZone: 'UTC',
+    });
+    dateOnlyFormatters.set(locale, formatter);
+  }
+  return formatter.format(d);
 }
 
 /**
@@ -54,6 +75,40 @@ export function formatDateISO(date: Date | string): string {
   const month = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+/**
+ * Parse a date from a bank export (YYYYMMDD, YYYY-MM-DD or DD-MM-YYYY, with
+ * dashes or slashes) to YYYY-MM-DD. Dates that do not exist return null, so an
+ * import reports the row instead of storing a shifted date.
+ */
+export function parseImportDate(
+  value: string | undefined | null,
+  slashOrder: 'dmy' | 'mdy' = 'dmy'
+): string | null {
+  const text = value?.trim() ?? '';
+  let parts: string[];
+  let match: RegExpMatchArray | null;
+  if (
+    (match =
+      text.match(/^(\d{4})(\d{2})(\d{2})$/) ??
+      text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/))
+  ) {
+    parts = [match[1], match[2], match[3]];
+  } else if ((match = text.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/))) {
+    const monthFirst = slashOrder === 'mdy' && text.includes('/');
+    parts = monthFirst
+      ? [match[3], match[1], match[2]]
+      : [match[3], match[2], match[1]];
+  } else {
+    return null;
+  }
+
+  const [year, month, day] = parts.map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day)
+    return null;
+  return `${parts[0]}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`;
 }
 
 const DATE_ONLY_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;

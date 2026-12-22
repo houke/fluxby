@@ -12,7 +12,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 /** @vitest-environment jsdom */
 import React, { useEffect } from 'react';
-import { render, waitFor, act } from '@testing-library/react';
+import { render, waitFor, act, cleanup } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 // Store for mock OPFS data
@@ -20,6 +20,8 @@ let opfsStore: Record<string, unknown> = {};
 
 // Store the original master key for verification in future tests
 let _capturedMasterKey: Uint8Array | null = null;
+// Setting that cannot be saved, to simulate stopping halfway
+let failingWriteKey: string | null = null;
 
 // Mock @fluxby/database
 vi.mock('@fluxby/database', async () => {
@@ -45,6 +47,7 @@ vi.mock('@fluxby/database', async () => {
       key: string,
       value: unknown
     ): Promise<void> => {
+      if (key === failingWriteKey) throw new Error('Storage is full');
       opfsStore[key] = value;
     },
 
@@ -57,6 +60,8 @@ vi.mock('@fluxby/database', async () => {
     readFromOPFS: async <T,>(key: string): Promise<T | null> => {
       return (opfsStore[key] as T) ?? null;
     },
+
+    existsInOPFS: async (key: string): Promise<boolean> => key in opfsStore,
 
     secureClear: (bytes: Uint8Array): void => {
       if (bytes) {
@@ -107,6 +112,7 @@ describe('EncryptionContext', () => {
     // Reset stores
     opfsStore = {};
     _capturedMasterKey = null;
+    failingWriteKey = null;
     contextRef = null;
 
     // Reset module state by clearing
@@ -337,6 +343,69 @@ describe('EncryptionContext', () => {
       for (let i = 0; i < 32; i++) {
         expect(unwrappedKey[i]).toBe(originalKey![i]);
       }
+    });
+
+    const setUp = async () => {
+      const ctx = await renderWithProvider();
+      await act(async () => {
+        await ctx.setupEncryption('oldPassword');
+      });
+      await waitFor(() => expect(contextRef!.encryptionKey).not.toBeNull());
+      return Array.from(contextRef!.encryptionKey!);
+    };
+    const restartAndUnlock = async (password: string) => {
+      cleanup();
+      contextRef = null;
+      const ctx = await renderWithProvider();
+      let result = false;
+      await act(async () => {
+        result = await ctx.unlock(password);
+      });
+      return result;
+    };
+
+    it('unlocks with the new password after stopping halfway through a change', async () => {
+      const originalKey = await setUp();
+      const before = { ...opfsStore };
+      await act(async () => {
+        await contextRef!.changePassword('oldPassword', 'newPassword');
+      });
+      // Only the first of the three settings reached storage.
+      opfsStore = {
+        ...before,
+        'fluxby.wrappedMasterKey': opfsStore['fluxby.wrappedMasterKey'],
+      };
+
+      expect(await restartAndUnlock('oldPassword')).toBe(false);
+      expect(await restartAndUnlock('newPassword')).toBe(true);
+      expect(Array.from(contextRef!.encryptionKey!)).toEqual(originalKey);
+      expect(await contextRef!.verifyPassword('newPassword')).toBe(true);
+      expect(await contextRef!.verifyPassword('oldPassword')).toBe(false);
+    });
+
+    it('keeps the old password working when a change cannot be saved', async () => {
+      const originalKey = await setUp();
+      failingWriteKey = 'fluxby.passwordHash';
+      let changed = true;
+      await act(async () => {
+        changed = await contextRef!.changePassword(
+          'oldPassword',
+          'newPassword'
+        );
+      });
+      expect(changed).toBe(false);
+      failingWriteKey = null;
+
+      expect(await restartAndUnlock('oldPassword')).toBe(true);
+      expect(Array.from(contextRef!.encryptionKey!)).toEqual(originalKey);
+    });
+
+    it('never replaces a stored key that could not be read', async () => {
+      await setUp();
+      // Reading failed (null), but the setting exists.
+      opfsStore['fluxby.wrappedMasterKey'] = null;
+      expect(await restartAndUnlock('oldPassword')).toBe(false);
+      expect(opfsStore['fluxby.wrappedMasterKey']).toBeNull();
     });
 
     it('should fail to change password with wrong current password', async () => {

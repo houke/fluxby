@@ -31,6 +31,7 @@ vi.mock('@/contexts/EncryptionContext', () => ({
 vi.mock('@/contexts/ToastContext', () => ({
   useToast: () => ({ success: mocks.success, error: mocks.error }),
 }));
+vi.mock('@/contexts/ConfirmContext', () => ({ useConfirm: () => vi.fn() }));
 vi.mock('@/lib/api', () => ({
   api: {
     getUser: async () => ({ id: 'user', name: 'Existing user' }),

@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useDataService } from '@/contexts/DatabaseContext';
 import { useFilterParams } from '@/contexts/FilterContext';
 import { useProfile } from '@/contexts/ProfileContext';
 import { api } from '@/lib/api';
@@ -126,55 +125,5 @@ export function useTransactionTotalsQuery(filters?: Record<string, string>) {
       count: 0,
     },
     isLoading,
-  };
-}
-
-interface DashboardStats {
-  totalBalance: number;
-  totalIncome: number;
-  totalExpenses: number;
-  totalTransfers: number;
-  savingsRate: number;
-  transactionCount: number;
-}
-
-/**
- * Hook to get totals from the API dashboard endpoint.
- * This ensures consistency with the Dashboard page.
- */
-export function useDashboardTotals() {
-  const dataService = useDataService();
-  const { startDate, endDate } = useFilterParams();
-
-  const { data, isLoading } = useQuery<DashboardStats>({
-    queryKey: ['dashboard', startDate, endDate],
-    queryFn: async () => {
-      const stats = await dataService.getDashboardStats(startDate, endDate);
-      return {
-        totalBalance: stats.totalIncome - stats.totalExpenses,
-        totalIncome: stats.totalIncome,
-        totalExpenses: stats.totalExpenses,
-        totalTransfers: 0,
-        savingsRate:
-          stats.totalIncome > 0
-            ? ((stats.totalIncome - stats.totalExpenses) / stats.totalIncome) *
-              100
-            : 0,
-        transactionCount: stats.transactionCount,
-      };
-    },
-    staleTime: 2 * 60 * 1000, // 2 minutes - consistency with dashboard
-  });
-
-  return {
-    totals: {
-      income: data?.totalIncome || 0,
-      expenses: data?.totalExpenses || 0,
-      transfers: data?.totalTransfers || 0,
-      balance: data?.totalBalance || 0,
-      count: data?.transactionCount || 0,
-    },
-    isLoading,
-    data,
   };
 }

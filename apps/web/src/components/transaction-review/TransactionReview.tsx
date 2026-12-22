@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, ListChecks, Rows3 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getDataService } from '@/lib/db-singleton';
@@ -27,10 +27,17 @@ import {
 import { Currency } from '@/components/ui/currency';
 import { ReviewSelect } from './ReviewSelect';
 import type { TransactionView } from '@/lib/transaction-view';
-import type { PatternType } from '@fluxby/shared';
+import { formatCurrency, type PatternType } from '@fluxby/shared';
 
 type UndoAction = () => Promise<void>;
 const undoLimit = 20;
+
+const ownQueryKeys = [
+  'transactionReview',
+  'reviewTransactions',
+  'transactionLinks',
+  'categories',
+];
 
 export function TransactionReview({
   view,
@@ -126,7 +133,15 @@ export function TransactionReview({
     setBusy(true);
     try {
       await operation();
-      await client.invalidateQueries();
+      // Wait only for the lists on this screen. Refreshing every other list in
+      // the app first kept the buttons disabled for seconds on slow devices.
+      const own = new Set(ownQueryKeys);
+      await Promise.all(
+        ownQueryKeys.map((key) => client.invalidateQueries({ queryKey: [key] }))
+      );
+      void client.invalidateQueries({
+        predicate: (query) => !own.has(String(query.queryKey[0])),
+      });
       if (
         actionGeneration === generation.current &&
         profileRef.current === activeProfileId
@@ -166,21 +181,23 @@ export function TransactionReview({
           setUndoStack((stack) => stack.slice(0, -1));
       });
   };
-  const caption = (id: string) => {
-    const tx = rows.find((row) => row.id === id);
-    return tx
-      ? `${formatDate(tx.date)} · ${tx.merchantName || tx.description} · ${new Intl.NumberFormat(language === 'nl' ? 'nl-NL' : 'en-GB', { style: 'currency', currency: 'EUR' }).format(tx.amount)}`
-      : id;
-  };
-  const transactionOptions = (type: 'income' | 'expense') =>
-    rows
-      .filter((tx) => tx.type === type)
-      .map((tx) => ({ value: tx.id, label: caption(tx.id) }));
-  const money = (value: number) =>
-    new Intl.NumberFormat(language === 'nl' ? 'nl-NL' : 'en-GB', {
-      style: 'currency',
-      currency: 'EUR',
-    }).format(value);
+  const locale = language === 'nl' ? 'nl-NL' : 'en-GB';
+  const money = (value: number) => formatCurrency(value, 'EUR', locale);
+  // Labels for every transaction are too much work to repeat on each render.
+  const { captions, options } = useMemo(() => {
+    const captions = new Map<string, string>();
+    const options: Record<string, { value: string; label: string }[]> = {
+      income: [],
+      expense: [],
+    };
+    for (const tx of transactions.data || []) {
+      const label = `${formatDate(tx.date)} · ${tx.merchantName || tx.description} · ${formatCurrency(tx.amount, 'EUR', locale)}`;
+      captions.set(tx.id, label);
+      options[tx.type]?.push({ value: tx.id, label });
+    }
+    return { captions, options };
+  }, [transactions.data, locale]);
+  const caption = (id: string) => captions.get(id) ?? id;
   const evidence = item?.evidence;
   const explanation =
     evidence?.kind === 'spike'
@@ -532,7 +549,7 @@ export function TransactionReview({
                     onChange={setSource}
                     disabled={disabled}
                     placeholder={copy.select}
-                    options={transactionOptions('income')}
+                    options={options.income}
                   />
                   <ReviewSelect
                     label={copy.expense}
@@ -540,7 +557,7 @@ export function TransactionReview({
                     onChange={setTarget}
                     disabled={disabled}
                     placeholder={copy.select}
-                    options={transactionOptions('expense')}
+                    options={options.expense}
                   />
                   <ReviewSelect
                     label={copy.relationType}
@@ -718,7 +735,7 @@ export function TransactionReview({
                     onChange={setBill}
                     disabled={disabled}
                     placeholder={copy.select}
-                    options={transactionOptions('expense')}
+                    options={options.expense}
                   />
                   <ReviewSelect
                     label={copy.frequency}
