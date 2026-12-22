@@ -22,7 +22,7 @@ Fluxby - A local-first financial dashboard for visualizing bank transactions. Mo
 - Run tests: `npm test`
 - Run tests once: `npm run test:run`
 - Test coverage: `npm run test:coverage`
-- Release (interactive): `npm run release`
+- Release: `npm run release` (on a branch: prepares the version from `release-notes.json`; on `main`: publishes it once CI is green)
 - Release dry-run: `npm run release:dry`
 
 ## Prerequisites

@@ -274,12 +274,18 @@ npm run test:coverage
 # Start API server
 npm run start
 
-# Create a release (interactive)
+# Release: prepares a version on a branch, publishes it on main
 npm run release
 
-# Preview release (dry run)
+# Show what the release step would do
 npm run release:dry
 ```
+
+### Releasing
+
+1. On a branch, run `npm run release`. The first time it creates `release-notes.json`; describe the changes for users in Dutch and English and run it again. It updates all version numbers, the changelog and the updates page, runs all checks and commits.
+2. Push the branch and merge its pull request.
+3. On `main`, run `git pull` and `npm run release` again. It publishes only when every required workflow succeeded on that commit.
 
 ### Dev script differences
 
