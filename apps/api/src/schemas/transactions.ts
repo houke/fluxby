@@ -2,7 +2,6 @@ import { z } from 'zod';
 import {
   dateSchema,
   amountSchema,
-  idParamSchema,
   MAX_NAME_LENGTH,
   MAX_DESCRIPTION_LENGTH,
   MAX_NOTES_LENGTH,
@@ -104,13 +103,6 @@ export const updateTransactionSchema = z
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one field is required',
   });
-
-/**
- * Transaction ID parameter
- */
-export const transactionIdParamSchema = z.object({
-  id: idParamSchema,
-});
 
 /**
  * Bulk categorize transactions request body

@@ -3,7 +3,6 @@ import {
   ibanSchema,
   nameSchema,
   idArraySchema,
-  idParamSchema,
   MAX_NAME_LENGTH,
 } from './common.js';
 
@@ -50,13 +49,6 @@ export const updateAccountSchema = z
  */
 export const updateAccountOrderSchema = z.object({
   accountIds: idArraySchema,
-});
-
-/**
- * Account ID parameter
- */
-export const accountIdParamSchema = z.object({
-  id: idParamSchema,
 });
 
 // Type exports

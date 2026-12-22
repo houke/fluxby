@@ -4,7 +4,6 @@ import {
   iconSchema,
   colorSchema,
   prioritySchema,
-  idParamSchema,
   MAX_NAME_LENGTH,
   MAX_DESCRIPTION_LENGTH,
   MAX_PATTERN_LENGTH,
@@ -108,13 +107,6 @@ export const updateCategoryRuleSchema = z
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one field is required',
   });
-
-/**
- * Category ID parameter
- */
-export const categoryIdParamSchema = z.object({
-  id: idParamSchema,
-});
 
 /**
  * Category seed request body

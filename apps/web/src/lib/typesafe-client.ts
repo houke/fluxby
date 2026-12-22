@@ -262,26 +262,6 @@ export function choiceAnswer(
 // ── Domain helpers ────────────────────────────────────────────────────────────
 
 /**
- * Suggest a spending category for a single transaction.
- * Returns the best-matching category with confidence, or null when AI is
- * unavailable, the key is missing, or no category is above 60% confidence.
- */
-export async function suggestCategory(params: {
-  merchantName: string | null;
-  description: string | null;
-  amount: number;
-  categories: { id: string; name: string }[];
-  apiKey?: string;
-}): Promise<{ categoryId: string; confidence: number } | null> {
-  const [suggestion] = await suggestCategories({
-    transactions: [params],
-    categories: params.categories,
-    apiKey: params.apiKey,
-  });
-  return suggestion ?? null;
-}
-
-/**
  * Classify several transactions in one TypeSafe request. Batching independent
  * Choice questions is both faster and cheaper than one request per transaction.
  * Only decisions strictly above the automatic-action threshold are returned.

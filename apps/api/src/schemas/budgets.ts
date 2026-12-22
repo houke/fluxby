@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { dateSchema, positiveAmountSchema, idParamSchema } from './common.js';
+import { dateSchema, positiveAmountSchema } from './common.js';
 
 /**
  * Budget period enum
@@ -60,13 +60,6 @@ export const updateBudgetSchema = z
       path: ['endDate'],
     }
   );
-
-/**
- * Budget ID parameter
- */
-export const budgetIdParamSchema = z.object({
-  id: idParamSchema,
-});
 
 // Type exports
 export type CreateBudgetInput = z.infer<typeof createBudgetSchema>;
