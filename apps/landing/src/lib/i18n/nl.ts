@@ -2139,6 +2139,31 @@ export const nl: LandingTranslationKeys = {
     updatesPage: {
       intro:
         'Bekijk wat er nieuw is in Fluxby. Hier vind je alle updates en nieuwe features.',
+      v1160Date: '22 december 2026',
+      v1160Title: 'Release 1.16.0',
+      v1160Description:
+        'Versleuteling voor de desktopapp, automatisch vergrendelen en betere synchronisatie.',
+      v1160F1Title: 'Versleutelde database in de desktopapp',
+      v1160F1Desc:
+        'De desktopapp versleutelt je gegevens nu net als de webapp. Bestaande gegevens worden bij de eerste keer ontgrendelen eenmalig versleuteld. Maak vooraf een backup: oudere versies kunnen de versleutelde gegevens niet openen.',
+      v1160F2Title: 'Automatisch vergrendelen',
+      v1160F2Desc:
+        'Fluxby vergrendelt na 15 minuten zonder activiteit. Je kunt een andere tijd kiezen, het uitzetten of meteen vergrendelen.',
+      v1160F3Title: 'Betere synchronisatie',
+      v1160F3Desc:
+        'Gekoppelde apparaten verbinden na een herstart vanzelf opnieuw, en koppelen is beter beveiligd. Werk al je apparaten bij naar deze versie.',
+      v1160F4Title: 'Meer grip op je financiën',
+      v1160F4Desc:
+        'Nieuw zijn onder meer spaardoelen, vermogensoverzicht, vrij te besteden bedrag, gesplitste categorieën en een maandelijkse controle.',
+      v1160F5Title: 'Overzichtelijke instellingen',
+      v1160F5Desc:
+        'De instellingen zijn ingedeeld in duidelijke onderwerpen en de rondleiding legt alle nieuwe functies uit.',
+      v1160F6Title: 'Veiligere updates en backups',
+      v1160F6Desc:
+        'De desktopapp maakt voortaan een versleutelde backup voordat een update wordt geïnstalleerd, en verwijdert je database niet meer als openen mislukt.',
+      v1160F7Title: 'Verbeteringen en oplossingen',
+      v1160F7Desc:
+        'Onmogelijke datums worden bij het importeren gemeld, Amerikaanse datums verschuiven geen dag meer en de menubalk van de desktopapp werkt. Het controleren van transacties reageert veel sneller.',
       v1150Date: '1 oktober 2026',
       v1150Title: 'Release 1.15.0',
       v1150Description: '1 nieuwe functie en 3 bugfixes.',
