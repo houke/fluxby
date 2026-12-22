@@ -30,3 +30,4 @@ export {
   isDatabaseInstanceReady,
   type DatabaseConfig,
 } from './factory.js';
+export { isEncryptingDatabase } from './encrypted-indexeddb.js';

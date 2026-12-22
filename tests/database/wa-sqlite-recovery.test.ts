@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Database } from '../../packages/database/src/wa-sqlite';
 import type { DatabaseOptions } from '../../packages/database/src/types';
+import { emptyIndexedDb } from './empty-indexeddb';
 
 const runtime = vi.hoisted(() => ({ api: {} as Record<string, unknown> }));
 vi.mock('@journeyapps/wa-sqlite/dist/wa-sqlite-async.mjs', () => ({
@@ -14,7 +15,9 @@ vi.mock('@journeyapps/wa-sqlite/src/examples/OPFSAnyContextVFS.js', () => ({
 }));
 
 vi.mock('@journeyapps/wa-sqlite/src/examples/IDBBatchAtomicVFS.js', () => ({
-  IDBBatchAtomicVFS: { create: async (name: string) => ({ name }) },
+  IDBBatchAtomicVFS: {
+    create: async (name: string) => ({ name, close: () => undefined }),
+  },
 }));
 
 const options = {
@@ -73,6 +76,7 @@ describe('WASM connection retirement and rollback recovery', () => {
     vi.stubGlobal('window', { location: { hostname: 'localhost', reload } });
     vi.stubGlobal('navigator', {});
     vi.stubGlobal('indexedDB', {
+      ...emptyIndexedDb(),
       databases: async () => [{ name: 'idb-fluxby' }],
       deleteDatabase,
     });
