@@ -40,7 +40,8 @@ const options: swaggerJsdoc.Options = {
     },
     servers: [
       {
-        url: 'http://localhost:3001/api',
+        // The paths already start with /api.
+        url: 'http://localhost:3001',
         description: 'Local development server',
       },
     ],
@@ -51,6 +52,8 @@ const options: swaggerJsdoc.Options = {
           in: 'header',
           name: 'X-Profile-Id',
         },
+        // Required when the server is started with API_AUTH_TOKEN.
+        BearerAuth: { type: 'http', scheme: 'bearer' },
       },
     },
     tags: [

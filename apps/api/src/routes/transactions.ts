@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { query, queryOne, run } from '../db/index.js';
 import type { Transaction, TransactionFilters } from '@fluxby/shared';
 import { getTransactions } from '../services/analytics.js';
+import { getTransferCategoryId } from '../services/transfer-category.js';
 import {
   getEffectiveProfileId,
   verifyTransactionProfile,
@@ -427,21 +428,28 @@ router.patch('/:id', validate(updateTransactionSchema), (req, res) => {
 
     const updates: string[] = [];
     const params: unknown[] = [];
+    const transferCategoryId = getTransferCategoryId(
+      getEffectiveProfileId(req)
+    );
 
     // Type is already validated by schema
     if (type !== undefined) {
       updates.push('type = ?');
       params.push(type);
 
-      // If marking as transfer, also assign to Overboekingen category (id=10) if not already categorized
+      // If marking as transfer, also assign to the transfer category if not already categorized
       if (type === 'transfer') {
         const currentTx = queryOne<{ category_id: number | null }>(
           'SELECT category_id FROM transactions WHERE id = ?',
           [id]
         );
-        if (!currentTx?.category_id) {
+        if (
+          categoryId === undefined &&
+          transferCategoryId !== null &&
+          !currentTx?.category_id
+        ) {
           updates.push('category_id = ?');
-          params.push(10);
+          params.push(transferCategoryId);
         }
       }
     }
@@ -450,9 +458,9 @@ router.patch('/:id', validate(updateTransactionSchema), (req, res) => {
       updates.push('category_id = ?');
       params.push(categoryId);
 
-      // If assigning to Overboekingen category (id=10), also set type to transfer
+      // If assigning to the transfer category, also set type to transfer
       // If removing from Overboekingen category, we don't change type back (user may want to keep it)
-      if (categoryId === 10) {
+      if (transferCategoryId !== null && categoryId === transferCategoryId) {
         updates.push('type = ?');
         params.push('transfer');
       }
@@ -974,9 +982,11 @@ router.post(
           .json({ success: false, error: 'Transaction not found' });
       }
 
-      // If assigning to Overboekingen category (id=10), also set type to transfer
-      const extraUpdate = categoryId === 10 ? ', type = ?' : '';
-      const extraParams = categoryId === 10 ? ['transfer'] : [];
+      // If assigning to the transfer category, also set type to transfer
+      const isTransfer =
+        categoryId === getTransferCategoryId(getEffectiveProfileId(req));
+      const extraUpdate = isTransfer ? ', type = ?' : '';
+      const extraParams = isTransfer ? ['transfer'] : [];
 
       // If transaction already has a category, only update this specific transaction
       // (don't apply to related transactions - user is explicitly changing just this one)

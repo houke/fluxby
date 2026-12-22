@@ -228,7 +228,48 @@ router.post('/', validate(createBudgetSchema), (req, res) => {
   }
 });
 
-// PATCH update budget
+/**
+ * @swagger
+ * /api/budgets/{id}:
+ *   patch:
+ *     summary: Update a budget
+ *     tags: [Budgets]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               categoryId:
+ *                 type: integer
+ *                 nullable: true
+ *               amount:
+ *                 type: number
+ *               period:
+ *                 type: string
+ *                 enum: [monthly, yearly]
+ *               startDate:
+ *                 type: string
+ *                 format: date
+ *                 nullable: true
+ *               endDate:
+ *                 type: string
+ *                 format: date
+ *                 nullable: true
+ *     responses:
+ *       200:
+ *         description: Budget updated
+ *       400:
+ *         description: Validation error
+ *       404:
+ *         description: Budget not found
+ */
 router.patch('/:id', validate(updateBudgetSchema), (req, res) => {
   try {
     const id = parseInt(req.params.id);
@@ -301,7 +342,24 @@ router.delete('/', (req, res) => {
   }
 });
 
-// DELETE budget
+/**
+ * @swagger
+ * /api/budgets/{id}:
+ *   delete:
+ *     summary: Delete a budget
+ *     tags: [Budgets]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Budget deleted
+ *       404:
+ *         description: Budget not found
+ */
 router.delete('/:id', (req, res) => {
   try {
     const id = parseInt(req.params.id);

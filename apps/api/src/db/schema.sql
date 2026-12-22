@@ -148,6 +148,7 @@ CREATE TABLE IF NOT EXISTS shared_iban_merchants (
     original_name TEXT NOT NULL,
     display_name TEXT NOT NULL,
     notes TEXT,
+    profile_id INTEGER DEFAULT 1 REFERENCES profiles(id) ON DELETE CASCADE,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(iban, original_name)
 );
@@ -166,6 +167,7 @@ CREATE TABLE IF NOT EXISTS recurring_patterns (
     next_expected_date DATE,
     is_active INTEGER DEFAULT 1,
     is_confirmed INTEGER DEFAULT 0,
+    is_dismissed INTEGER DEFAULT 0,
     is_variable INTEGER DEFAULT 0,
     transaction_count INTEGER DEFAULT 0,
     profile_id INTEGER DEFAULT 1 REFERENCES profiles(id) ON DELETE CASCADE,

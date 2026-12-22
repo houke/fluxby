@@ -1,0 +1,28 @@
+meta {
+  name: Apply one rule to all transactions, including categorized ones
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/categories/rules/:id/apply
+  body: json
+  auth: none
+}
+
+headers {
+  X-Profile-Id: {{profileId}}
+}
+
+body:json {
+  {}
+}
+
+docs {
+  # Apply one rule to all transactions, including categorized ones
+  
+  No description provided.
+  
+  ## Endpoint
+  `POST /api/categories/rules/{id}/apply`
+}

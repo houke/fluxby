@@ -1,0 +1,28 @@
+meta {
+  name: Preview a CSV file without importing it
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/import/preview
+  body: json
+  auth: none
+}
+
+headers {
+  X-Profile-Id: {{profileId}}
+}
+
+body:json {
+  {}
+}
+
+docs {
+  # Preview a CSV file without importing it
+  
+  No description provided.
+  
+  ## Endpoint
+  `POST /api/import/preview`
+}
