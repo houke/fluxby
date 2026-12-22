@@ -1,4 +1,5 @@
 import { useLanguage } from '../../contexts/LanguageContext';
+import { DocsTable, EndpointList } from '../../components/docs/ApiReference';
 import CodeBlock from '../../components/docs/CodeBlock';
 
 export default function DocsProfiles() {
@@ -148,42 +149,26 @@ fetch('http://localhost:3001/api/profiles', {
       <h2 className='mt-12 text-2xl font-bold text-gray-900 dark:text-gray-100'>
         {t.docs.profiles.profileTypesTitle}
       </h2>
-      <div className='not-prose mt-6 overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700'>
-        <table className='min-w-full'>
-          <thead className='bg-gray-50 dark:bg-gray-800'>
-            <tr>
-              <th className='px-4 py-3 text-left text-sm font-semibold text-gray-900 dark:text-gray-100'>
-                {t.docs.profiles.tableType}
-              </th>
-              <th className='px-4 py-3 text-left text-sm font-semibold text-gray-900 dark:text-gray-100'>
-                {t.docs.profiles.tableDescription}
-              </th>
-            </tr>
-          </thead>
-          <tbody className='divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-900'>
-            <tr>
-              <td className='px-4 py-3 whitespace-nowrap'>
-                <code className='rounded bg-gray-100 px-2 py-1 text-sm dark:bg-gray-800'>
-                  personal
-                </code>
-              </td>
-              <td className='px-4 py-3 text-sm text-gray-600 dark:text-gray-400'>
-                {t.docs.profiles.personalDesc}
-              </td>
-            </tr>
-            <tr>
-              <td className='px-4 py-3 whitespace-nowrap'>
-                <code className='rounded bg-gray-100 px-2 py-1 text-sm dark:bg-gray-800'>
-                  business
-                </code>
-              </td>
-              <td className='px-4 py-3 text-sm text-gray-600 dark:text-gray-400'>
-                {t.docs.profiles.businessDesc}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <DocsTable
+        head={[t.docs.profiles.tableType, t.docs.profiles.tableDescription]}
+      >
+        {[
+          ['personal', t.docs.profiles.personalDesc],
+          ['business', t.docs.profiles.businessDesc],
+          ['shared', t.docs.profiles.sharedDesc],
+          ['savings', t.docs.profiles.savingsDesc],
+        ].map(([type, description]) => (
+          <tr key={type}>
+            <td className='px-4 py-3'>
+              <code className='text-sm'>{type}</code>
+            </td>
+            <td className='px-4 py-3 text-sm text-gray-600 dark:text-gray-400'>
+              {description}
+            </td>
+          </tr>
+        ))}
+      </DocsTable>
+      <EndpointList prefix='/api/profiles' />
     </article>
   );
 }

@@ -1,30 +1,10 @@
 import { useLanguage } from '../../contexts/LanguageContext';
-import CodeBlock from '../../components/docs/CodeBlock';
+import { ApiExampleBlock, Endpoint } from '../../components/docs/ApiReference';
 
 export default function DocsIntroduction() {
   const { t } = useLanguage();
 
   const baseUrl = 'http://localhost:3001/api';
-
-  const exampleCode = `// Example: Get your dashboard stats
-fetch('${baseUrl}/analytics/dashboard', {
-  headers: {
-    'X-Profile-ID': '1'
-  }
-})
-.then(response => response.json())
-.then(data => console.log(data));`;
-
-  const responseExample = `{
-  "totalIncome": 5420.50,
-  "totalExpenses": 3280.75,
-  "balance": 2139.75,
-  "transactionCount": 156,
-  "topCategories": [
-    { "name": "Groceries", "amount": 850.00 },
-    { "name": "Transport", "amount": 420.50 }
-  ]
-}`;
 
   return (
     <article className='prose prose-gray dark:prose-invert max-w-none'>
@@ -93,29 +73,8 @@ fetch('${baseUrl}/analytics/dashboard', {
         {t.docs.introduction.makeFirstRequestText}
       </p>
 
-      <div className='mt-6 overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800'>
-        <div className='flex items-center gap-2 border-b border-gray-200 bg-gray-50 px-4 py-2 dark:border-gray-700 dark:bg-gray-900'>
-          <span className='rounded bg-green-100 px-2 py-1 text-xs font-semibold text-green-800 dark:bg-green-900/50 dark:text-green-300'>
-            GET
-          </span>
-          <code className='text-sm text-gray-700 dark:text-gray-300'>
-            /api/analytics/dashboard
-          </code>
-        </div>
-      </div>
-
-      <div className='not-prose mt-6 space-y-4'>
-        <CodeBlock
-          code={exampleCode}
-          language='javascript'
-          title={t.docs.introduction.requestTitle}
-        />
-        <CodeBlock
-          code={responseExample}
-          language='json'
-          title={t.docs.introduction.responseTitle}
-        />
-      </div>
+      <Endpoint method='GET' path='/api/analytics/dashboard' />
+      <ApiExampleBlock name='analyticsDashboard' />
 
       <h2 className='mt-12 text-2xl font-bold text-gray-900 dark:text-gray-100'>
         {t.docs.introduction.baseUrlTitle}

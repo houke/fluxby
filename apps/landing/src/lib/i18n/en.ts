@@ -118,7 +118,7 @@ export const en: LandingTranslationKeys = {
         description:
           'Get a complete view of your financial health at a glance. See your monthly income, expenses, and savings trend with beautiful visualizations.',
         features: [
-          'Real-time balance updates',
+          'Balances from your latest import',
           'Monthly income vs expenses chart',
           'Recent transactions list',
         ],
@@ -136,11 +136,11 @@ export const en: LandingTranslationKeys = {
       {
         title: 'Budget planning',
         description:
-          'Set and monitor your spending goals with visual progress bars. Stay on track and get notified when approaching limits.',
+          'Set and monitor your spending goals with visual progress bars. See at a glance which budgets are over their limit.',
         features: [
           'Custom budget categories',
           'Progress tracking',
-          'Spending alerts',
+          'Over-budget warnings in the app',
         ],
       },
       {
@@ -186,11 +186,11 @@ export const en: LandingTranslationKeys = {
       {
         title: 'Device sync',
         description:
-          'Keep your data in sync across all your devices. Peer-to-peer sync means your data travels directly between devices - no cloud required.',
+          'Keep your data in sync across all your devices. Peer-to-peer sync sends your encrypted data from device to device, without a central database.',
         features: [
           'Direct device-to-device sync',
           'End-to-end encrypted',
-          'Works on local network',
+          'Reconnects by itself after pairing',
         ],
       },
     ],
@@ -243,7 +243,7 @@ export const en: LandingTranslationKeys = {
       },
     ],
     endpointsTitle: 'API endpoints',
-    moreEndpoints: '... and 20+ more endpoints',
+    moreEndpoints: '... and 100+ more endpoints',
     viewDocs: 'View API docs',
     tryApp: 'Try the app',
   },
@@ -302,8 +302,7 @@ export const en: LandingTranslationKeys = {
     mac: {
       name: 'macOS',
       description: 'Native experience for Apple Silicon & Intel Macs.',
-      aarchLabel: 'Apple Silicon',
-      x64Label: 'Intel',
+      universalLabel: 'Apple Silicon & Intel',
     },
     windows: {
       name: 'Windows',
@@ -445,14 +444,14 @@ export const en: LandingTranslationKeys = {
             'Create scripts that automatically categorize transactions or generate reports.',
         },
         {
-          title: 'Mobile Apps',
+          title: 'Your own apps',
           description:
-            'Build mobile companions that sync with your Fluxby data.',
+            'Build an interface of your own on top of the API database.',
         },
         {
-          title: 'Notifications',
+          title: 'Alerts',
           description:
-            'Set up alerts for budget limits, unusual spending, or recurring payments.',
+            'Let a script check budgets or expected payments and warn you in your own way.',
         },
       ],
       makeFirstRequest: 'Make your first request',
@@ -461,7 +460,7 @@ export const en: LandingTranslationKeys = {
       requestTitle: 'Request',
       responseTitle: 'Response',
       baseUrlTitle: 'Base URL',
-      baseUrlText: 'All API endpoints are relative to the base URL:',
+      baseUrlText: 'All endpoints start with this address:',
       nextStepsTitle: 'Next Steps',
       nextSteps: [
         'Learn about Authentication',
@@ -580,7 +579,7 @@ export const en: LandingTranslationKeys = {
       listProfilesText: 'Fetch all profiles to see what is available:',
       createProfileTitle: 'Create Profile',
       createProfileText:
-        'Create a new profile with a name and type (personal or business). Set X-Language to en or nl for its default categories. To create demo records, POST to /api/profiles/{id}/seed-demo with language in the JSON body; this takes precedence over X-Language. Both default to Dutch when omitted. Existing records keep the language they were created in.',
+        'Create a new profile with a name and type (see Profile Types below). Set X-Language to en or nl for its default categories. To create demo records, POST to /api/profiles/{id}/seed-demo with language in the JSON body; this takes precedence over X-Language. Both default to Dutch when omitted. Existing records keep the language they were created in.',
       profileTypesTitle: 'Profile Types',
       tableType: 'Type',
       tableDescription: 'Description',
@@ -588,6 +587,8 @@ export const en: LandingTranslationKeys = {
         'For tracking personal finances, household expenses and savings goals.',
       businessDesc:
         'For freelance income, business expenses and project-based tracking.',
+      sharedDesc: 'For a joint household or another shared budget.',
+      savingsDesc: 'For savings that you want to keep apart.',
       whatIsProfileTitle: 'What is a Profile?',
       whatIsProfileText:
         'A profile in Fluxby acts as a completely isolated financial environment. You can use profiles to:',
@@ -650,7 +651,24 @@ export const en: LandingTranslationKeys = {
           code: '400',
           description: 'Bad Request - Invalid request parameters',
         },
+        {
+          code: '401',
+          description: 'Unauthorized - Bearer token missing or invalid',
+        },
+        {
+          code: '403',
+          description: 'Forbidden - This origin or address has no access',
+        },
         { code: '404', description: 'Not Found - Resource not found' },
+        {
+          code: '409',
+          description: 'Conflict - Something like this already exists',
+        },
+        {
+          code: '429',
+          description:
+            'Too Many Requests - By default 100 requests per 15 minutes, and 10 per minute for profiles, imports, data management and account changes',
+        },
         {
           code: '500',
           description: 'Internal Server Error - Something went wrong',
@@ -658,11 +676,11 @@ export const en: LandingTranslationKeys = {
       ],
       errorResponseTitle: 'Error Response Format',
       errorResponseText:
-        'When an error occurs, the API returns a JSON response with details:',
+        'Every error has success: false and a short text in error. Validation errors also list the fields in details:',
       commonErrorsTitle: 'Common Errors',
       invalidProfileTitle: 'Invalid Profile ID',
       invalidProfileText:
-        'This occurs when the X-Profile-ID header contains an ID that does not exist.',
+        'You get this answer from /api/profiles. Elsewhere, an X-Profile-ID that does not exist gives empty results instead of an error, so check the ID first.',
       missingFieldsTitle: 'Missing Required Fields',
       missingFieldsText:
         'This occurs when required fields are not provided in the request body.',
@@ -672,7 +690,7 @@ export const en: LandingTranslationKeys = {
       bestPracticesTitle: 'Best Practices',
       bestPractices: [
         'Always check the HTTP status code before parsing the response body',
-        'Implement retry logic for 5xx errors',
+        'After a 429, wait the number of seconds in retryAfter before trying again',
         'Log error details for debugging purposes',
         'Display user-friendly error messages to end users',
       ],
@@ -680,440 +698,249 @@ export const en: LandingTranslationKeys = {
     // Accounts page
     accounts: {
       title: 'Accounts',
-      subtitle:
-        'Manage bank accounts and track balances across all your financial accounts.',
+      subtitle: 'Manage the bank accounts of a profile and their balances.',
       listTitle: 'Fetch accounts',
-      listText: 'Retrieve all accounts for the current profile:',
+      listText: 'Retrieve all accounts of the selected profile:',
       createTitle: 'Create account',
-      createText: 'Add a new bank account:',
+      createText:
+        'Add a bank account. If the profile already has an account with this IBAN, its name and type are updated instead. Set the balance afterwards with PATCH and currentBalance.',
       requestBody: 'Request body',
-      tableField: 'Field',
-      tableType: 'Type',
-      tableRequired: 'Required',
-      tableDescription: 'Description',
-      nameDesc: 'Display name for the account',
-      typeDesc: 'checking, savings or credit',
       ibanDesc: 'IBAN of the account',
-      balanceDesc: 'Starting balance (default: 0)',
+      nameDesc: 'Display name for the account',
+      typeDesc: 'checking, savings or credit (default: checking)',
       deleteTitle: 'Delete account',
       deleteText:
-        'Remove an account. Transactions linked to this account will be preserved but unlinked.',
+        'Remove an account. Its transactions are kept, but no longer belong to an account.',
       deleteAllTitle: 'Delete all accounts',
       deleteAllText:
-        'Remove all accounts for the current profile. All transactions will be preserved but unlinked from their accounts.',
-      noteTitle: 'Note',
+        'Remove all accounts of the selected profile. The transactions are kept here as well.',
+      noteTitle: 'Different from the app',
       noteText:
-        'Both delete endpoints preserve transactions by setting their account_id to NULL. Transactions remain accessible but are no longer linked to an account.',
-      endpointsTitle: 'Account Endpoints',
-      endpoints: {
-        list: 'List all accounts',
-        create: 'Create new account',
-        get: 'Get account by ID',
-        update: 'Update account',
-        delete: 'Delete account',
-        reorder: 'Reorder accounts',
-      },
-      accountObjectTitle: 'The Account Object',
-      fieldsTitle: 'Fields',
-      fields: {
-        id: 'Unique identifier',
-        iban: 'IBAN account number',
-        name: 'Display name',
-        type: 'Account type (checking, savings, credit)',
-        currentBalance: 'Current balance',
-        sortOrder: 'Display order',
-        createdAt: 'Creation timestamp',
-      },
-      createAccountTitle: 'Create an Account',
-      requestTitle: 'Request',
-      responseTitle: 'Response',
-      accountTypesTitle: 'Account Types',
-      accountTypes: [
-        { type: 'checking', description: 'Standard checking account' },
-        { type: 'savings', description: 'Savings account' },
-        { type: 'credit', description: 'Credit card account' },
-      ],
+        'The API keeps the transactions and sets their account_id to NULL. In the Fluxby app, deleting an account also deletes its transactions.',
     },
     // Transactions page
     transactions: {
       title: 'Transactions',
-      subtitle:
-        'Search, filter and manage your financial transactions. Import from bank exports or create manually.',
+      subtitle: 'Search, filter, create and change transactions.',
       listTitle: 'Fetch transactions',
-      listText: 'Retrieve transactions with powerful filtering options:',
+      listText:
+        'Retrieve transactions, newest first. All filters are optional and can be combined:',
       queryParams: 'Query parameters',
-      startDateDesc: 'Filter from this date (YYYY-MM-DD)',
-      endDateDesc: 'Filter until this date (YYYY-MM-DD)',
-      categoryDesc: 'Filter by category ID or name',
-      typeDesc: 'income or expense',
-      searchDesc: 'Search in description and counterparty',
-      limitDesc: 'Number of results (default: 50, max: 500)',
-      pageDesc: 'Page number for pagination',
+      startDateDesc: 'From this date (YYYY-MM-DD)',
+      endDateDesc: 'Up to and including this date (YYYY-MM-DD)',
+      typeDesc: 'income, expense or transfer',
+      categoryDesc: 'Category ID',
+      accountDesc: 'Account ID',
+      searchDesc:
+        'Text in the description, merchant name, counterparty name or counterparty IBAN',
+      amountDesc: 'Lowest and highest amount; expenses are negative',
+      limitDesc: 'Maximum number of results. Without it you get all of them.',
+      offsetDesc: 'Number of results to skip, for paging together with limit',
+      moreFilters:
+        'You can also filter on several categories, counterparties, payment methods, payment providers and address book contacts. The OpenAPI specification describes every parameter.',
+      createTitle: 'Create transaction',
+      createText:
+        'Add a transaction by hand. Use a negative amount for an expense:',
       updateTitle: 'Update transaction',
       updateText:
-        'Change a transaction to update its category, add notes, or update other fields:',
+        'Change the category, notes or other fields of a transaction:',
       importTitle: 'Import from CSV',
-      importText: 'Bulk import transactions from your bank export:',
-      supportedBanks: 'Supported banks',
-      supportedBanksText:
-        'Currently ING and ASN Bank CSV exports are supported. More banks will be added in future updates.',
-      endpointsTitle: 'Transaction Endpoints',
-      endpoints: {
-        list: 'List transactions (with filters)',
-        get: 'Get transaction by ID',
-        update: 'Update transaction',
-        delete: 'Delete transaction',
-        deleteAll: 'Delete all transactions',
-      },
-      transactionObjectTitle: 'The Transaction Object',
-      fieldsTitle: 'Fields',
-      fields: {
-        id: 'Unique identifier',
-        accountId: 'Linked account ID',
-        date: 'Transaction date',
-        amount: 'Amount (positive = income, negative = expense)',
-        description: 'Transaction description',
-        opposingAccountIban: 'Counter account IBAN',
-        opposingAccountName: 'Counter account name',
-        categoryId: 'Linked category ID',
-        type: 'Type: income or expense',
-        notes: 'User notes',
-      },
-      filteringTitle: 'Filtering Transactions',
-      filteringText:
-        'The GET /api/transactions endpoint supports extensive filtering:',
-      filterParams: {
-        accountId: 'Filter by account',
-        categoryId: 'Filter by category',
-        startDate: 'Transactions from date',
-        endDate: 'Transactions until date',
-        type: 'Filter by type (income/expense)',
-        search: 'Search in description',
-        minAmount: 'Minimum amount',
-        maxAmount: 'Maximum amount',
-      },
-      exampleTitle: 'Example: Filtered Transactions',
-      requestTitle: 'Request',
-      responseTitle: 'Response',
+      importText:
+        'To add many transactions at once, import a file from your bank. See:',
     },
     // Categories page
     categories: {
       title: 'Categories',
-      subtitle:
-        'Organize your transactions with custom categories. Set colors, icons and automatic categorization rules.',
+      subtitle: 'Organize transactions with your own categories and rules.',
       listTitle: 'Fetch categories',
-      listText: 'Retrieve all categories with transaction counts:',
+      listText:
+        'Retrieve all categories. Add withCounts=true for the number of transactions per category:',
       createTitle: 'Create category',
-      createText: 'Add a new category with custom style:',
+      createText: 'Add a category. With parentId it becomes a subcategory:',
       requestBody: 'Request body',
-      nameDesc: 'Display name of the category',
-      colorDesc: 'Hex color code (e.g., #22c55e)',
-      iconDesc: 'Emoji icon for the category',
-      typeDesc: 'income or expense',
+      nameDesc: 'Name of the category',
+      parentDesc: 'ID of the main category',
+      colorDesc: 'Hex color code, for example #22c55e',
+      iconDesc: 'Emoji for the category',
       updateTitle: 'Update category',
-      updateText: 'Modify an existing category:',
+      updateText: 'Change an existing category:',
       deleteTitle: 'Delete category',
-      deleteText: 'Remove a category. Transactions will become uncategorized:',
-      autoCategorizationTitle: 'Auto-categorization',
+      deleteText:
+        'Remove a category, its subcategories and its rules. The transactions become uncategorized:',
+      autoCategorizationTitle: 'Categorization rules',
       autoCategorizationText:
-        'Fluxby can automatically categorize transactions based on rules you define. Set up rules via the app under Categories → Rules, or use the API for custom automation.',
-      endpointsTitle: 'Category Endpoints',
-      endpoints: {
-        list: 'List all categories',
-        create: 'Create new category',
-        get: 'Get category by ID',
-        update: 'Update category',
-        delete: 'Delete category',
-      },
-      categoryObjectTitle: 'The Category Object',
-      fieldsTitle: 'Fields',
+        'A rule gives transactions that match its pattern a category. The pattern is a regular expression, and rules with a higher priority go first. A new rule is applied to uncategorized transactions right away.',
       fields: {
-        id: 'Unique identifier',
-        name: 'Category name',
-        icon: 'Emoji icon',
-        color: 'Hex color code',
         description: 'Optional description',
       },
-      createCategoryTitle: 'Create a Category',
-      requestTitle: 'Request',
-      responseTitle: 'Response',
-      ruleEndpoints: {
-        list: 'List all rules',
-        create: 'Create new rule',
-        delete: 'Delete rule',
-        apply: 'Apply rule to existing transactions',
-        applyAll: 'Apply all rules',
-      },
-      ruleExampleTitle: 'Example: Create a Rule',
-      ruleExampleText:
-        "This will automatically categorize all transactions containing 'albert heijn' or 'jumbo':",
     },
     // Budgets page
     budgets: {
       title: 'Budgets',
-      subtitle:
-        'Set spending limits and track your progress. Receive notifications when you approach or exceed budget limits.',
+      subtitle: 'Set spending limits per category and see how much is left.',
       listTitle: 'Fetch budgets',
-      listText: 'Retrieve all budgets with current spending progress:',
-      progressNote: 'Track progress',
+      listText: 'Retrieve all budgets with what has been spent so far:',
+      monthDesc: 'Month to calculate (YYYY-MM, default: this month)',
+      rangeDesc: 'Period to calculate instead of a month (YYYY-MM-DD)',
+      progressNote: 'Calculated for you',
       progressNoteText:
-        'The API automatically calculates the spent amount, remaining budget and percentage for each budget period.',
+        'The API calculates spent, remaining and percentage for the requested period. For a period of several months, monthly budgets are multiplied by the number of months. The API does not send notifications.',
       createTitle: 'Create budget',
-      createText: 'Set a new budget with a spending limit:',
+      createText: 'Set a spending limit for a category:',
       requestBody: 'Request body',
-      nameDesc: 'Display name of the budget',
-      amountDesc: 'Budget limit in euros',
-      categoryIdDesc: 'Link to a specific category',
-      periodDesc: 'weekly, monthly or yearly',
+      amountDesc: 'Limit in euros',
+      categoryIdDesc:
+        'Category to follow. Without a category, spending is not calculated.',
+      periodDesc: 'monthly or yearly (default: monthly)',
       updateTitle: 'Update budget',
-      updateText: 'Modify a budget limit or settings:',
+      updateText: 'Change the limit or other settings of a budget:',
       deleteTitle: 'Delete budget',
       deleteText: 'Remove a budget:',
-      endpointsTitle: 'Budget Endpoints',
-      endpoints: {
-        list: 'List all budgets with progress',
-        create: 'Create new budget',
-        update: 'Update budget',
-        delete: 'Delete budget',
-      },
-      budgetObjectTitle: 'The Budget Object',
-      fieldsTitle: 'Fields',
-      fields: {
-        id: 'Unique identifier',
-        categoryId: 'Linked category (null for total budget)',
-        amount: 'Budget limit in euros',
-        period: 'Budget period',
-        spent: 'Spent this period (calculated)',
-        remaining: 'Remaining budget (calculated)',
-        percentage: 'Percentage used (calculated)',
-      },
-      createBudgetTitle: 'Create a Budget',
-      requestTitle: 'Request',
-      responseTitle: 'Response',
-      budgetTypesTitle: 'Budget Types',
-      budgetTypes: [
-        {
-          type: 'Category Budget',
-          description:
-            'Set a limit for a specific category (e.g., €500 for Groceries)',
-        },
-        {
-          type: 'Total Budget',
-          description:
-            'Set an overall monthly spending limit by omitting categoryId',
-        },
-      ],
-      progressTrackingTitle: 'Progress Tracking',
-      progressTrackingText:
-        'When fetching budgets, the spent, remaining, and percentage fields are automatically calculated based on transactions in the current period.',
     },
     // Subscriptions page
     subscriptions: {
       title: 'Subscriptions',
-      subtitle:
-        'Detect and manage recurring payments automatically. Get insights into your monthly fixed costs.',
+      subtitle: 'Find and manage recurring payments.',
       detectionNote: 'Automatic detection',
       detectionNoteText:
-        'Fluxby analyzes your transaction history and automatically detects recurring patterns. Patterns are detected when the same merchant appears at least 3 times with regular intervals.',
-      objectTitle: 'The Pattern Object',
+        'Fluxby looks for expenses that return at regular intervals. A pattern needs at least 6 payments to the same merchant over at least 6 months.',
+      objectTitle: 'The pattern object',
       objectText:
-        'A recurring pattern represents a detected subscription or recurring payment.',
+        'A pattern is a recurring payment that was found in your transactions. These are its most important fields:',
       fields: {
         id: 'Unique identifier',
         merchantName: 'Merchant name',
-        patternType: 'weekly, biweekly, monthly, quarterly, yearly',
+        patternType: 'weekly, biweekly, monthly, quarterly or yearly',
         avgAmount: 'Average amount (negative for expenses)',
-        lastAmount: 'Last charged amount',
-        nextExpectedDate: 'Expected next charge date',
-        isConfirmed: 'Whether the pattern is confirmed by the user',
-        isVariable: 'Whether the amount varies (>10% deviation)',
-        transactionCount: 'Number of times this pattern was detected',
+        lastAmount: 'Most recent amount',
+        nextExpectedDate: 'Expected date of the next payment',
+        isConfirmed: 'Whether you confirmed the pattern',
+        isVariable: 'Whether the amount varies by more than 10%',
+        transactionCount: 'Number of payments found',
       },
       listTitle: 'Fetch patterns',
-      listText: 'Retrieve all detected recurring patterns:',
+      listText: 'Retrieve the recurring payments that were found:',
       params: {
         activeOnly: 'Active patterns only (default: true)',
-        startDate: 'Start date',
-        endDate: 'End date',
+        startDate: 'First day',
+        endDate: 'Last day',
       },
       statsTitle: 'Fetch statistics',
       statsText: 'Get an overview of your recurring costs:',
       calendarTitle: 'Expected payments',
-      calendarText: 'Fetch expected payments for a date range:',
+      calendarText: 'Retrieve the payments that are expected in a period:',
       detectTitle: 'Detect patterns',
-      detectText: 'Run pattern detection on your transaction history:',
-      detectNote: 'Detection criteria',
+      detectText: 'Look for recurring payments in all transactions:',
+      detectNote: 'When is something a pattern?',
       detectCriteria: {
-        minTransactions: 'Minimum 3 transactions from the same merchant',
-        minSpan: 'Transactions must span at least 2 months',
-        consistency: 'Consistent intervals (±3 days tolerance)',
+        minTransactions:
+          'At least 6 payments to the same merchant, with amounts that differ by no more than about 15%',
+        minSpan: 'At least 180 days between the first and last payment',
+        consistency:
+          'At least 80% of the intervals are within 12 days of the usual interval',
       },
       actionsTitle: 'Manage patterns',
       actionsText:
-        'Confirm patterns as real subscriptions or dismiss false positives:',
+        'Confirm the subscriptions you want to follow and dismiss the rest:',
       confirmTitle: 'Confirm pattern',
       dismissTitle: 'Dismiss pattern',
       deleteTitle: 'Delete pattern',
       patternTypesTitle: 'Pattern types',
-      patternTypesText: 'Fluxby detects the following patterns:',
+      patternTypesText:
+        'The average number of days between payments determines the type:',
       intervalColumn: 'Interval',
       exampleColumn: 'Example',
       days: 'days',
       examples: {
-        weekly: 'Weekly groceries',
-        biweekly: 'Biweekly salary',
+        weekly: 'Weekly meal box',
+        biweekly: 'Cleaning every two weeks',
         monthly: 'Netflix, Spotify, rent',
-        quarterly: 'Quarterly subscription',
-        yearly: 'Annual subscription, insurance',
-      },
-      endpointsTitle: 'All Endpoints',
-      endpoints: {
-        list: 'List all patterns',
-        stats: 'Fetch statistics',
-        calendar: 'Fetch expected payments',
-        detect: 'Run pattern detection',
-        confirm: 'Confirm a pattern',
-        dismiss: 'Dismiss a pattern',
-        delete: 'Delete a pattern',
+        quarterly: 'Water bill',
+        yearly: 'Annual insurance premium',
       },
     },
     // Analytics page
     analytics: {
       title: 'Analytics',
-      subtitle:
-        'Get insights into your spending patterns with extensive analytics endpoints.',
-      dashboardTitle: 'Dashboard statistics',
-      dashboardText: 'Get an overview of your financial health:',
-      monthlyTitle: 'Monthly data',
-      monthlyText: 'Fetch detailed monthly stats with daily breakdown:',
+      subtitle: 'Totals and trends of your income and expenses.',
       queryParams: 'Query parameters',
-      yearDesc: 'Year (e.g., 2024)',
-      monthDesc: 'Month (1-12)',
-      categoriesTitle: 'Category breakdown',
-      categoriesText: 'See how spending is distributed across categories:',
-      tipTitle: 'Pro tip',
+      queryText:
+        'All examples below accept the same optional period. Without a period, all transactions count.',
+      dashboardTitle: 'Dashboard statistics',
+      dashboardText: 'Get the totals and the largest categories:',
+      monthlyTitle: 'Per month',
+      monthlyText: 'Get income and expenses per month:',
+      categoriesTitle: 'Per category',
+      categoriesText: 'See how spending is divided over your categories:',
+      tipTitle: 'More analytics',
       tipText:
-        'Combine analytics endpoints with transaction filters to create custom reports. For example, compare spending between months or track category trends over time.',
-      endpointsTitle: 'Analytics Endpoints',
-      endpoints: {
-        dashboard: 'Dashboard statistics overview',
-        monthly: 'Monthly breakdown',
-        categories: 'Spending by category',
-        trends: 'Income/expense trends',
-      },
-      dashboardFieldsTitle: 'Response Fields',
-      dashboardFields: {
-        totalIncome: 'Total income in period',
-        totalExpenses: 'Total expenses in period',
-        balance: 'Net balance (income - expenses)',
-        transactionCount: 'Number of transactions',
-        topCategories: 'Top spending categories',
-      },
-      categoryTitle: 'Category Analytics',
-      categoryText: 'Analyze spending by category:',
+        'The list below also has endpoints for daily expenses, trends and other views.',
     },
     // Address Book page
     addressBook: {
       title: 'Address Book',
-      subtitle:
-        'Manage contacts and counterparties from your transactions. Automatically link transactions to contacts, clean up names, and handle shared IBANs.',
-      overviewTitle: '📒 What is the Address Book?',
+      subtitle: 'Manage the people and companies in your transactions.',
+      overviewTitle: 'What is the address book?',
       overviewText:
-        'The Address Book automatically extracts counterparties from your transactions based on IBAN and name. It helps you organize contacts, clean up messy bank names, and track spending per merchant.',
-      endpointsTitle: 'Address Book Endpoints',
+        'A contact combines the IBANs and names of one counterparty. That gives you clean names and totals per person or company.',
       listTitle: 'Fetch contacts',
-      listText:
-        'Retrieve all contacts with transaction statistics. Supports filtering and sorting.',
+      listText: 'Retrieve all contacts with their transaction totals:',
+      objectTitle: 'The contact object',
       createTitle: 'Create contact',
       createText:
-        'Manually create a new address book contact. Transactions will be automatically linked.',
+        'Add a contact by hand. Existing transactions with this IBAN are linked to it:',
       cleanupRulesTitle: 'Name cleanup rules',
       cleanupRulesText:
-        'Create rules to automatically clean up messy bank names. Rules can use literal text or regex patterns.',
+        'A cleanup rule removes a piece of text from bank names, such as "via Mollie". The pattern is literal text, not a regular expression:',
       sharedIbansTitle: 'Shared IBANs (payment processors)',
       sharedIbansText:
-        'Some IBANs are shared by multiple merchants (like iDEAL or PayPal). Mark these as shared to enable merchant-level contact tracking.',
+        'Some IBANs are used by many different merchants. Mark such an IBAN as shared to keep the merchants apart:',
       sharedIbansNote: 'Why shared IBANs?',
       sharedIbansExplanation:
-        'Payment processors like iDEAL, Mollie and PayPal use one IBAN for thousands of different merchants. By marking these as shared, Fluxby tracks the actual merchant name instead of just the IBAN.',
-      mergeTitle: 'Merge & split contacts',
+        'Payment processors such as Mollie and PayPal use one IBAN for many merchants. For a shared IBAN, Fluxby looks at the merchant name as well.',
+      mergeTitle: 'Merge and split contacts',
       mergeText:
-        'Combine duplicate contacts or split contacts that represent multiple merchants.',
-      multiIbanTitle: 'Multi-IBAN contacts',
+        'Combine two or more contacts into one. To undo a wrong combination, use POST /api/addressbook/split.',
+      multiIbanTitle: 'Contacts with several IBANs',
       multiIbanText:
-        'Some contacts (like large companies) can have multiple IBANs. You can link extra IBANs to one contact.',
-      objectTitle: 'The contact object',
-      endpoints: {
-        list: 'List all contacts with transaction stats',
-        create: 'Create a new contact',
-        get: 'Get contact by ID',
-        update: 'Update contact',
-        delete: 'Delete contact',
-      },
-      params: {
-        search: 'Search by name or IBAN',
-        sortBy:
-          'Sort field: name, transactionCount, totalExpenses, lastTransactionDate',
-        sortOrder: 'Sort direction: asc or desc',
-      },
-      cleanupEndpoints: {
-        list: 'List all cleanup rules',
-        create: 'Create cleanup rule',
-        delete: 'Delete cleanup rule',
-        apply: 'Apply all rules to contacts',
-      },
-      sharedEndpoints: {
-        list: 'List all shared IBANs',
-        create: 'Add shared IBAN',
-        delete: 'Remove shared IBAN',
-        detect: 'Auto-detect shared IBANs',
-      },
-      sharedIbanExampleTitle: 'Add a shared IBAN',
-      mergeEndpoints: {
-        merge: 'Merge contacts into one',
-        duplicates: 'Auto-detect and merge duplicates',
-        split: 'Split contact into multiple',
-      },
-      ibanEndpoints: {
-        list: 'List IBANs for contact',
-        add: 'Add IBAN to contact',
-        remove: 'Remove IBAN from contact',
-      },
+        'Large companies often use several IBANs. Add extra IBANs to one contact:',
       fields: {
         id: 'Unique identifier',
         iban: 'Primary IBAN',
-        name: 'Display name (can be cleaned up)',
-        originalName: 'Original bank name (for shared IBANs)',
+        ibans: 'All IBANs of the contact',
+        name: 'Display name',
+        originalName: 'Name used by the bank, for shared IBANs',
         description: 'Optional description',
-        notes: 'User notes',
+        notes: 'Your notes',
         transactionCount: 'Number of linked transactions',
-        totalIncome: 'Total income from this contact',
-        totalExpenses: 'Total expenses to this contact',
-        netAmount: 'Net amount (income - expenses)',
-        lastTransactionDate: 'Date of most recent transaction',
+        totalIncome: 'Total received from this contact',
+        totalExpenses: 'Total paid to this contact',
+        netAmount: 'Received minus paid',
+        lastTransactionDate: 'Date of the most recent transaction',
       },
     },
     // Import page
     import: {
       title: 'Import',
-      subtitle:
-        'Import bank transactions from CSV files. Currently supports ING bank format with automatic account detection and duplicate prevention.',
-      csvTitle: 'Import CSV',
+      subtitle: 'Add transactions from a file of your bank.',
+      csvTitle: 'Import an ING file',
       csvText:
-        'Upload and import a CSV file with bank transactions. The system automatically detects accounts, prevents duplicates, applies category rules, and cleans up counterparty names using your cleanup rules.',
-      formData: 'Form Data',
-      fileDesc: 'CSV file (max 10MB)',
-      bankDesc:
-        "Bank type (default: 'ing'). Currently only 'ing' is supported.",
-      previewTitle: 'Preview CSV',
+        'Upload a CSV file from ING. Fluxby finds or creates the accounts, skips transactions you already have, applies your category and cleanup rules and adds new counterparties to the address book.',
+      formData: 'Form data',
+      fileDesc: 'CSV file (at most 10 MB)',
+      bankDesc: 'Only ing is supported here (default: ing)',
+      otherBanksTitle: 'Import from another bank',
+      otherBanksText:
+        'For other banks, first send the file to generic/parse to get its columns and sample rows. Then send it to generic/import with a mapping that says which columns hold the date, amount and description. Add accountId to choose the account.',
+      previewTitle: 'Preview an ING file',
       previewText:
-        'Preview a CSV file before importing. Shows detected accounts, date range, and sample transactions.',
+        'See which accounts and transactions a file contains without saving anything:',
       historyTitle: 'Import history',
       historyText:
-        'Retrieve a list of all past imports with their status and transaction counts.',
-      tipTitle: 'Tip',
+        'Retrieve earlier imports with the number of added and skipped transactions:',
+      tipTitle: 'Safe to repeat',
       tipText:
-        'The import system automatically applies your category rules to categorize transactions, applies name cleanup rules to clean up counterparty names, and adds new contacts to your address book.',
+        'You can import overlapping files. Transactions that already exist are skipped.',
     },
     // Data management page
     data: {
@@ -1140,10 +967,11 @@ export const en: LandingTranslationKeys = {
         'Download the complete OpenAPI 3.0 specification for the Fluxby API.',
       download: 'Download JSON',
       copy: 'Copy to clipboard',
-      openInSwagger: 'Open in Swagger UI',
+      openInSwagger: 'Open Swagger Editor',
       howToUse: 'How to use',
       withSwagger: 'With Swagger UI',
-      swaggerStep1: 'Go to /api/docs in your browser',
+      swaggerStep1:
+        'Start the API with npm run dev:api and open http://localhost:3001/api/docs',
       swaggerStep2: 'Browse all available endpoints',
       swaggerStep3: 'Test endpoints directly in the browser',
       swaggerStep4: 'View request/response examples',
@@ -1181,6 +1009,7 @@ export const en: LandingTranslationKeys = {
       tableDescription: 'Description',
       yes: 'Yes',
       no: 'No',
+      allEndpoints: 'All endpoints',
     },
   },
   helpCenter: {
@@ -1215,10 +1044,8 @@ export const en: LandingTranslationKeys = {
     devNav: {
       gettingStarted: 'Getting Started',
       introduction: 'Introduction',
-      apiKeys: 'API Keys',
       apiReference: 'API Reference',
       endpoints: 'Endpoints',
-      webhooks: 'Webhooks',
       resources: 'Resources',
       swagger: 'Swagger Docs',
       devDocs: 'Developer Docs',
@@ -1234,7 +1061,7 @@ export const en: LandingTranslationKeys = {
       userItem3: 'Understand your privacy',
       devHubTitle: 'Developer Hub',
       devHubDesc:
-        'Build integrations with the Fluxby API. Access documentation, endpoints, and webhooks.',
+        'Build integrations with the Fluxby API. Find guides, examples and every endpoint.',
       getStarted: 'Get started',
       viewDocs: 'View documentation',
       popularArticles: 'Popular articles',
@@ -1276,7 +1103,7 @@ export const en: LandingTranslationKeys = {
         'Fluxby works in your browser without installation, but you can also install it as an app for a better experience.',
       desktopTitle: 'Desktop (Windows, macOS, Linux)',
       desktopText:
-        'Download the native app from the Downloads page. Your financial data is stored locally; sync and optional TypeSafe AI features need an internet connection.',
+        'Download the native app from the Downloads page. If macOS blocks the first start, open System Settings > Privacy & Security and click Open Anyway. Your financial data is stored locally; sync and optional TypeSafe AI features need an internet connection.',
       browserTitle: 'Web browser',
       browserText:
         'Fluxby works directly in your browser without a separate installation. In supported browsers, you can also install the web app as a PWA. Your data is stored locally in that browser.',
@@ -1285,7 +1112,7 @@ export const en: LandingTranslationKeys = {
         'Fluxby can be installed as a Progressive Web App (PWA) on your iPhone or iPad. This gives you an app-like experience with a home screen icon.',
       iosStep1Title: 'Open in Safari',
       iosStep1Text:
-        'Open Fluxby in Safari (not Chrome or another browser). Safari is required for PWA installation on iOS.',
+        'Open Fluxby in Safari. These steps describe Safari; other browsers may offer Add to Home Screen in their own share menu.',
       iosStep2Title: 'Tap the Share button',
       iosStep2Text:
         'Tap the Share button at the bottom of Safari (the square with an arrow pointing up).',
@@ -1368,7 +1195,7 @@ export const en: LandingTranslationKeys = {
         'Fluxby looks for recurring payments in your transactions, such as streaming services and regular bills. Confirm which detected patterns you want to track as subscriptions.',
       detectionTitle: 'How does detection work?',
       detectionText:
-        'After an import, Fluxby checks for weekly, monthly, quarterly, and yearly patterns. You can also run detection from the Subscriptions page. Review the results because not every pattern is a subscription.',
+        'After an import, Fluxby checks for weekly, fortnightly, monthly, quarterly, and yearly patterns. A pattern needs at least 6 payments over at least 6 months, so a new subscription appears later; you can also add it yourself from Review transactions. You can also run detection from the Subscriptions page. Review the results because not every pattern is a subscription.',
       jevReviewTitle: 'Review changed payments with Jev',
       jevReviewText:
         'With TypeSafe set up, Jev can suggest matches when a recurring payment’s merchant name, IBAN, or amount changes. Review and confirm each match yourself; Jev does not change subscriptions automatically.',
@@ -1761,7 +1588,7 @@ export const en: LandingTranslationKeys = {
     termsTitle: 'Terms of Use',
     privacy: {
       lastUpdated: 'Last Updated:',
-      lastUpdatedDate: 'October 7, 2026',
+      lastUpdatedDate: 'December 22, 2026',
       introTitle: '1. Introduction',
       introText:
         'This Privacy Policy describes how Fluxby ("we," "us," or "the App") handles your data.',
@@ -1811,7 +1638,7 @@ export const en: LandingTranslationKeys = {
       thirdPartyText:
         'The App does not integrate with third-party analytics or advertising networks.',
       thirdPartyOS:
-        "However, the App runs on an Operating System (iOS or Android) which may collect usage statistics independent of our App. Please refer to Apple or Google's privacy policies regarding how they handle app usage data.",
+        'However, your browser or operating system may collect usage statistics independent of our App. Please refer to the privacy policy of its maker, such as Apple, Google, Microsoft or Mozilla.',
       changesTitle: '7. Changes to This Policy',
       changesText:
         'We may update this Privacy Policy from time to time. Since we do not collect email addresses, we cannot notify you directly of changes. You are advised to review this page periodically for any changes.',
@@ -2725,7 +2552,7 @@ Object.assign(en, {
         'After you categorize a transaction manually, Fluxby can offer to create a rule for future imports.',
       deleteTitle: 'Deleting a category',
       deleteText:
-        'When deleting a category, you can move its transactions to another category or leave them uncategorized. Default categories cannot be deleted.',
+        'Deleting a category also deletes its rules and budgets. Its transactions become uncategorized and its subcategories become main categories. To move everything to another category instead, archive it under Category planning and choose a replacement.',
     },
     bulkDelete: {
       title: 'Manage multiple transactions',
@@ -2751,7 +2578,7 @@ Object.assign(en, {
         'Use Select all in the action bar to select all visible transactions.',
       deselectAll: 'Clear selection',
       deselectAllDesc:
-        'Click Cancel or press Escape to leave selection mode and clear the selection.',
+        'Click Cancel to leave selection mode and clear the selection.',
       deletingTitle: 'Delete selected transactions',
       deletingText: 'Delete the selected transactions as follows:',
       deleteStep1: 'Click Delete in the action bar at the bottom',
@@ -3172,7 +2999,7 @@ Object.assign(en, {
         ],
         [
           'Internal reference: docs/TYPESAFE-INTEGRATION.md',
-          'https://github.com/fluxby-app/fluxby/blob/main/docs/TYPESAFE-INTEGRATION.md',
+          'https://github.com/houke/fluxby/blob/main/docs/TYPESAFE-INTEGRATION.md',
         ],
       ],
     },
@@ -3188,14 +3015,14 @@ Object.assign(en, {
         desktopTitle: 'Desktop (Tauri)',
         desktopFeatures: [
           'Native performance',
-          'System tray integration',
-          'Native backups',
+          'Automatic backup before an update',
+          'Updates from within the app',
         ],
         headlessTitle: 'Headless (API)',
         headlessFeatures: [
           'REST API',
           'Swagger documentation',
-          'Zapier/n8n integration',
+          'Works with any tool that can call HTTP',
         ],
         noteTitle: 'Note',
         autoLockLabels: ['Web:', 'Desktop:', 'Idle timeout:'],

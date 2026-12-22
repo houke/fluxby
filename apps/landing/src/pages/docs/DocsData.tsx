@@ -1,4 +1,5 @@
 import { useLanguage } from '../../contexts/LanguageContext';
+import { EndpointList } from '../../components/docs/ApiReference';
 import CodeBlock from '../../components/docs/CodeBlock';
 
 export default function DocsData() {
@@ -192,6 +193,7 @@ fetch('http://localhost:3001/api/data/reset', {
           {t.docs.data.warningText}
         </p>
       </div>
+      <EndpointList prefix='/api/data' />
     </article>
   );
 }

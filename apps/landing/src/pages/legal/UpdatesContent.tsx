@@ -841,15 +841,18 @@ const UpdatesContent = () => {
                     <span className='rounded-full bg-purple-100 px-3 py-1 text-sm font-semibold text-purple-700 dark:bg-purple-900/30 dark:text-purple-300'>
                       v{release.version}
                     </span>
-                    <a
-                      href={`https://github.com/houke/fluxby/releases/tag/v${release.version}`}
-                      target='_blank'
-                      rel='noopener noreferrer'
-                      className='flex items-center gap-1 text-sm text-purple-600 transition-colors hover:text-purple-800 dark:text-purple-400 dark:hover:text-purple-300'
-                    >
-                      {updatesPage?.viewRelease}
-                      <ExternalLink className='h-3 w-3' />
-                    </a>
+                    {/* GitHub has no release of the first version. */}
+                    {release.version !== '1.0.0' && (
+                      <a
+                        href={`https://github.com/houke/fluxby/releases/tag/v${release.version}`}
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        className='flex items-center gap-1 text-sm text-purple-600 transition-colors hover:text-purple-800 dark:text-purple-400 dark:hover:text-purple-300'
+                      >
+                        {updatesPage?.viewRelease}
+                        <ExternalLink className='h-3 w-3' />
+                      </a>
+                    )}
                   </div>
                   <p className='text-gray-500 dark:text-gray-400'>
                     {release.date}
