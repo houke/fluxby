@@ -28,6 +28,10 @@ function contentTypeFor(filePath) {
       return 'application/json; charset=utf-8';
     case '.svg':
       return 'image/svg+xml';
+    case '.txt':
+      return 'text/plain; charset=utf-8';
+    case '.xml':
+      return 'application/xml; charset=utf-8';
     case '.wasm':
       return 'application/wasm';
     case '.png':
@@ -89,6 +93,13 @@ const server = http.createServer((req, res) => {
   }
 
   try {
+    // Like GitHub Pages: /docs is docs.html, even when the folder docs exists
+    const page = `${resolved}.html`;
+    if (!requestPath.endsWith('/') && existsSync(page)) {
+      sendFile(res, page);
+      return;
+    }
+
     if (existsSync(resolved)) {
       const stats = statSync(resolved);
       if (stats.isDirectory()) {
