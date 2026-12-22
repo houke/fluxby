@@ -28,6 +28,15 @@ describe('formatCurrency', () => {
     expect(formatCurrency(1234.56, 'EUR', 'en-GB')).toBe('€1,234.56');
     expect(formatCurrency(1234.56, 'USD', 'en-US')).toBe('$1,234.56');
   });
+  it('keeps locales and currencies apart when formatters are reused', () => {
+    for (let i = 0; i < 2; i++) {
+      expect(formatCurrency(1.5, 'EUR', 'en-GB')).toBe('€1.50');
+      expect(formatCurrency(1.5, 'USD', 'en-GB')).toBe('US$1.50');
+      expect(formatCurrency(1.5, 'EUR', 'nl-NL')).toMatch(/^€\s1,50$/);
+      expect(formatDate('2026-09-30', 'en-GB')).toBe('30/09/2026');
+      expect(formatDate('2026-09-30', 'nl-NL')).toBe('30-09-2026');
+    }
+  });
   it('formats positive numbers correctly', () => {
     const result = formatCurrency(1234.56);
     // Uses non-breaking space and nl-NL format

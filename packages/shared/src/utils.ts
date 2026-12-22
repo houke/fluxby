@@ -1,3 +1,8 @@
+// Creating an Intl formatter is far slower than using one, and lists format
+// hundreds of amounts and dates at a time.
+const currencyFormatters = new Map<string, Intl.NumberFormat>();
+const dateOnlyFormatters = new Map<string, Intl.DateTimeFormat>();
+
 /**
  * Format an amount with an explicit currency and locale (Dutch by default).
  */
@@ -6,10 +11,13 @@ export function formatCurrency(
   currency: string = 'EUR',
   locale: string = 'nl-NL'
 ): string {
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency,
-  }).format(amount);
+  const key = `${locale} ${currency}`;
+  let formatter = currencyFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, { style: 'currency', currency });
+    currencyFormatters.set(key, formatter);
+  }
+  return formatter.format(amount);
 }
 
 /**
@@ -32,12 +40,25 @@ export function formatDate(
   const isDateOnlyString =
     typeof date === 'string' && DATE_ONLY_REGEX.test(date);
   const d = typeof date === 'string' ? parseFlexibleDate(date) : date;
-  return new Intl.DateTimeFormat(locale, {
+  const options = {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
-    ...(isDateOnlyString ? { timeZone: 'UTC' } : {}),
-  }).format(d);
+  } as const;
+  // Only the UTC formatter is reused: the others follow the time zone of the
+  // device, which can change while the app is open.
+  if (!isDateOnlyString) {
+    return new Intl.DateTimeFormat(locale, options).format(d);
+  }
+  let formatter = dateOnlyFormatters.get(locale);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, {
+      ...options,
+      timeZone: 'UTC',
+    });
+    dateOnlyFormatters.set(locale, formatter);
+  }
+  return formatter.format(d);
 }
 
 /**
