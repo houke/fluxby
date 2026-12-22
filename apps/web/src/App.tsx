@@ -50,6 +50,11 @@ function AppContent() {
   // This component only renders while the app is unlocked.
   useNativeMenu();
   useEffect(() => watchIdle(() => void lockApp()), []);
+  useEffect(() => {
+    // Browsers may evict storage when disk space runs low. Without a server
+    // copy that would delete the user's only database, so ask to keep it.
+    navigator.storage?.persist?.().catch(() => undefined);
+  }, []);
 
   const handleError = () => {
     // Close onboarding if it was active
