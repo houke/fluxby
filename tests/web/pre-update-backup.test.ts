@@ -6,17 +6,25 @@ import { makeBackupFilename } from '@/lib/pre-update-backup';
 
 // --- Unit tests for makeBackupFilename (pure, no Tauri deps) ---
 
+const backup = {
+  version: 3,
+  exportedAt: '2026-12-01T00:00:00.000Z',
+  tables: {},
+};
+const exportData = async () => backup;
+const key = new Uint8Array(32).fill(7);
+
 describe('pre-update-backup', () => {
   describe('makeBackupFilename', () => {
-    it('should produce a .db filename with ISO-like timestamp', () => {
+    it('should produce a .json filename with ISO-like timestamp', () => {
       const name = makeBackupFilename();
-      expect(name).toMatch(/^pre-update-backup-\d{4}-\d{2}-\d{2}T.+\.db$/);
+      expect(name).toMatch(/^pre-update-backup-\d{4}-\d{2}-\d{2}T.+\.json$/);
     });
 
     it('should not contain colons or dots in the timestamp part', () => {
       const name = makeBackupFilename();
       // Remove the known prefix and suffix to isolate the timestamp
-      const ts = name.replace('pre-update-backup-', '').replace('.db', '');
+      const ts = name.replace('pre-update-backup-', '').replace('.json', '');
       expect(ts).not.toContain(':');
       expect(ts).not.toContain('.');
     });
@@ -72,7 +80,6 @@ describe('pre-update-backup', () => {
         Promise.resolve(args.join('/'))
       );
       mockFs.exists.mockResolvedValue(true);
-      mockFs.readFile.mockResolvedValue(new Uint8Array([1, 2, 3]));
       mockFs.readDir.mockResolvedValue([]);
       mockFs.mkdir.mockResolvedValue(undefined);
       mockFs.writeFile.mockResolvedValue(undefined);
@@ -83,28 +90,37 @@ describe('pre-update-backup', () => {
       vi.doMock('@tauri-apps/api/path', () => mockPath);
     });
 
-    it('should succeed and write backup bytes', async () => {
-      const { createPreUpdateBackup } = await import('@/lib/pre-update-backup');
+    it('exports the live database encrypted and restores it', async () => {
+      const { createPreUpdateBackup, restoreFromBackup } =
+        await import('@/lib/pre-update-backup');
 
-      const result = await createPreUpdateBackup();
+      const result = await createPreUpdateBackup(exportData, key);
       expect(result.success).toBe(true);
-      expect(result.path).toBeDefined();
-      expect(mockFs.writeFile).toHaveBeenCalledTimes(1);
-      // writeFile should receive the same bytes that readFile returned
-      const writtenBytes = mockFs.writeFile.mock.calls[0][1];
-      expect(writtenBytes).toEqual(new Uint8Array([1, 2, 3]));
+      const [path, bytes] = mockFs.writeFile.mock.calls[0];
+      expect(path).toBe(result.path);
+      expect(new TextDecoder().decode(bytes)).not.toContain('exportedAt');
+
+      mockFs.readFile.mockResolvedValue(bytes);
+      const importData = vi.fn().mockResolvedValue(undefined);
+      expect(await restoreFromBackup('file.json', importData, key)).toEqual({
+        success: true,
+      });
+      expect(importData).toHaveBeenCalledWith(backup);
+
+      // Another key must not open it, and nothing may be imported.
+      importData.mockClear();
+      const wrongKey = new Uint8Array(32).fill(8);
+      const failed = await restoreFromBackup('file.json', importData, wrongKey);
+      expect(failed.success).toBe(false);
+      expect(importData).not.toHaveBeenCalled();
     });
 
-    it('should skip backup if database does not exist', async () => {
-      mockFs.exists.mockImplementation((p: string) =>
-        Promise.resolve(!p.includes('fluxby.db'))
-      );
-
+    it('fails when the data cannot be exported', async () => {
       const { createPreUpdateBackup } = await import('@/lib/pre-update-backup');
-
-      const result = await createPreUpdateBackup();
-      expect(result.success).toBe(true);
-      expect(result.path).toBeUndefined();
+      const result = await createPreUpdateBackup(async () => {
+        throw new Error('database locked');
+      }, key);
+      expect(result).toEqual({ success: false, error: 'database locked' });
       expect(mockFs.writeFile).not.toHaveBeenCalled();
     });
 
@@ -115,7 +131,7 @@ describe('pre-update-backup', () => {
 
       const { createPreUpdateBackup } = await import('@/lib/pre-update-backup');
 
-      await createPreUpdateBackup();
+      await createPreUpdateBackup(exportData, null);
       expect(mockFs.mkdir).toHaveBeenCalledWith(
         expect.stringContaining('pre-update-backups'),
         { recursive: true }
@@ -127,47 +143,36 @@ describe('pre-update-backup', () => {
 
       const { createPreUpdateBackup } = await import('@/lib/pre-update-backup');
 
-      const result = await createPreUpdateBackup();
+      const result = await createPreUpdateBackup(exportData, null);
       expect(result.success).toBe(false);
       expect(result.error).toBe('disk full');
-    });
-
-    it('should return failure when database file is zero bytes', async () => {
-      mockFs.readFile.mockResolvedValue(new Uint8Array(0));
-
-      const { createPreUpdateBackup } = await import('@/lib/pre-update-backup');
-
-      const result = await createPreUpdateBackup();
-      expect(result.success).toBe(false);
-      expect(result.error).toContain('0 bytes');
-      expect(mockFs.writeFile).not.toHaveBeenCalled();
     });
 
     describe('retention (pruning)', () => {
       it('should delete oldest backups when more than 3 exist', async () => {
         // readDir returns BOTH pre-existing backups AND the newly written one
         mockFs.readDir.mockResolvedValue([
-          { name: 'pre-update-backup-2025-01-01T00-00-00-000Z.db' },
-          { name: 'pre-update-backup-2025-02-01T00-00-00-000Z.db' },
-          { name: 'pre-update-backup-2025-03-01T00-00-00-000Z.db' },
-          { name: 'pre-update-backup-2025-04-01T00-00-00-000Z.db' },
-          { name: 'pre-update-backup-2025-05-01T00-00-00-000Z.db' },
+          { name: 'pre-update-backup-2025-01-01T00-00-00-000Z.json' },
+          { name: 'pre-update-backup-2025-02-01T00-00-00-000Z.json' },
+          { name: 'pre-update-backup-2025-03-01T00-00-00-000Z.json' },
+          { name: 'pre-update-backup-2025-04-01T00-00-00-000Z.json' },
+          { name: 'pre-update-backup-2025-05-01T00-00-00-000Z.json' },
         ]);
 
         const { createPreUpdateBackup } =
           await import('@/lib/pre-update-backup');
 
-        await createPreUpdateBackup();
+        await createPreUpdateBackup(exportData, null);
         // 5 backup files exist, keep 3 → delete 2 oldest
         expect(mockFs.remove).toHaveBeenCalledTimes(2);
         expect(mockFs.remove).toHaveBeenCalledWith(
           expect.stringContaining(
-            'pre-update-backup-2025-01-01T00-00-00-000Z.db'
+            'pre-update-backup-2025-01-01T00-00-00-000Z.json'
           )
         );
         expect(mockFs.remove).toHaveBeenCalledWith(
           expect.stringContaining(
-            'pre-update-backup-2025-02-01T00-00-00-000Z.db'
+            'pre-update-backup-2025-02-01T00-00-00-000Z.json'
           )
         );
       });
@@ -175,26 +180,26 @@ describe('pre-update-backup', () => {
       it('should not delete anything when 3 or fewer backups exist', async () => {
         // readDir sees 2 pre-existing + 1 just written = 3 total (at limit)
         mockFs.readDir.mockResolvedValue([
-          { name: 'pre-update-backup-2025-01-01T00-00-00-000Z.db' },
-          { name: 'pre-update-backup-2025-02-01T00-00-00-000Z.db' },
-          { name: 'pre-update-backup-2025-03-01T00-00-00-000Z.db' },
+          { name: 'pre-update-backup-2025-01-01T00-00-00-000Z.json' },
+          { name: 'pre-update-backup-2025-02-01T00-00-00-000Z.json' },
+          { name: 'pre-update-backup-2025-03-01T00-00-00-000Z.json' },
         ]);
 
         const { createPreUpdateBackup } =
           await import('@/lib/pre-update-backup');
 
-        await createPreUpdateBackup();
+        await createPreUpdateBackup(exportData, null);
         expect(mockFs.remove).not.toHaveBeenCalled();
       });
 
       it('should ignore non-backup files when pruning', async () => {
         // readDir sees 4 pre-existing backup files + 1 new + junk files
         mockFs.readDir.mockResolvedValue([
-          { name: 'pre-update-backup-2025-01-01T00-00-00-000Z.db' },
-          { name: 'pre-update-backup-2025-02-01T00-00-00-000Z.db' },
-          { name: 'pre-update-backup-2025-03-01T00-00-00-000Z.db' },
-          { name: 'pre-update-backup-2025-04-01T00-00-00-000Z.db' },
-          { name: 'pre-update-backup-2025-05-01T00-00-00-000Z.db' },
+          { name: 'pre-update-backup-2025-01-01T00-00-00-000Z.json' },
+          { name: 'pre-update-backup-2025-02-01T00-00-00-000Z.json' },
+          { name: 'pre-update-backup-2025-03-01T00-00-00-000Z.json' },
+          { name: 'pre-update-backup-2025-04-01T00-00-00-000Z.json' },
+          { name: 'pre-update-backup-2025-05-01T00-00-00-000Z.json' },
           { name: 'some-other-file.txt' },
           { name: '.DS_Store' },
         ]);
@@ -202,7 +207,7 @@ describe('pre-update-backup', () => {
         const { createPreUpdateBackup } =
           await import('@/lib/pre-update-backup');
 
-        await createPreUpdateBackup();
+        await createPreUpdateBackup(exportData, null);
         // 5 backup files (non-backup files ignored) → keep 3 → delete 2
         expect(mockFs.remove).toHaveBeenCalledTimes(2);
       });
@@ -214,7 +219,7 @@ describe('pre-update-backup', () => {
           await import('@/lib/pre-update-backup');
 
         // Backup should still succeed even if pruning throws
-        const result = await createPreUpdateBackup();
+        const result = await createPreUpdateBackup(exportData, null);
         expect(result.success).toBe(true);
       });
     });

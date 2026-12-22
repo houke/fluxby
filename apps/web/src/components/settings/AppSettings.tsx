@@ -60,7 +60,10 @@ import {
   getStoredDbVersion,
   getLatestMigrationVersion,
 } from '@fluxby/database';
+import { useConfirm } from '@/contexts/ConfirmContext';
 import { useToast } from '@/contexts/ToastContext';
+import { createPreUpdateBackup } from '@/lib/pre-update-backup';
+import { parseLocalizedReleaseNotes } from '@/lib/release-notes';
 
 // Check if running in Tauri
 const isTauri = typeof window !== 'undefined' && '__TAURI__' in window;
@@ -90,6 +93,8 @@ type UpdateStatus =
   | 'idle'
   | 'checking'
   | 'available'
+  | 'backing-up'
+  | 'backup-failed'
   | 'downloading'
   | 'ready'
   | 'up-to-date'
@@ -106,7 +111,8 @@ export function AppSettings({
   const showSecurity = section === 'security' || section === 'all';
   const showAbout = section === 'about' || section === 'all';
   const { t, language, setLanguage, languages } = useLanguage();
-  const { changePassword } = useEncryption();
+  const { changePassword, encryptionKey } = useEncryption();
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const toast = useToast();
 
@@ -415,66 +421,94 @@ export function AppSettings({
     [t, toast]
   );
 
-  const downloadAndInstall = useCallback(async () => {
-    if (isTauri) {
-      // Tauri: Download and install via plugin
-      if (!updateInfo) return;
+  const downloadAndInstall = useCallback(
+    async (skipBackup = false) => {
+      if (isTauri) {
+        // Tauri: Download and install via plugin
+        if (!updateInfo) return;
 
-      setUpdateStatus('downloading');
-      setDownloadProgress({ downloaded: 0, total: 0 });
-
-      try {
-        const { check } = await import('@tauri-apps/plugin-updater');
-        const { relaunch } = await import('@tauri-apps/plugin-process');
-
-        const update = await check();
-        if (!update) {
-          setUpdateStatus('error');
-          setUpdateError('Update no longer available');
-          return;
+        // An update can migrate the database, so keep a copy to go back to.
+        if (!skipBackup) {
+          setUpdateStatus('backing-up');
+          const backup = await createPreUpdateBackup(
+            () => api.exportAll(),
+            encryptionKey
+          );
+          if (!backup.success) {
+            setUpdateError(backup.error ?? null);
+            setUpdateStatus('backup-failed');
+            toast.error(t.updater.backupFailed);
+            return;
+          }
         }
 
-        await update.downloadAndInstall((event) => {
-          switch (event.event) {
-            case 'Started':
-              setDownloadProgress({
-                downloaded: 0,
-                total: event.data.contentLength ?? 0,
-              });
-              break;
-            case 'Progress':
-              setDownloadProgress((prev) => ({
-                downloaded:
-                  (prev?.downloaded ?? 0) + (event.data.chunkLength ?? 0),
-                total: prev?.total ?? 0,
-              }));
-              break;
-            case 'Finished':
-              setUpdateStatus('ready');
-              break;
+        setUpdateStatus('downloading');
+        setDownloadProgress({ downloaded: 0, total: 0 });
+
+        try {
+          const { check } = await import('@tauri-apps/plugin-updater');
+          const { relaunch } = await import('@tauri-apps/plugin-process');
+
+          const update = await check();
+          if (!update) {
+            setUpdateStatus('error');
+            setUpdateError('Update no longer available');
+            return;
           }
-        });
 
-        // Prompt to relaunch
-        toast.success(t.updater?.installComplete);
+          await update.downloadAndInstall((event) => {
+            switch (event.event) {
+              case 'Started':
+                setDownloadProgress({
+                  downloaded: 0,
+                  total: event.data.contentLength ?? 0,
+                });
+                break;
+              case 'Progress':
+                setDownloadProgress((prev) => ({
+                  downloaded:
+                    (prev?.downloaded ?? 0) + (event.data.chunkLength ?? 0),
+                  total: prev?.total ?? 0,
+                }));
+                break;
+              case 'Finished':
+                setUpdateStatus('ready');
+                break;
+            }
+          });
 
-        // Small delay to show the success message
-        setTimeout(async () => {
-          await relaunch();
-        }, 1500);
-      } catch (err) {
-        console.error('Update download/install failed:', err);
-        setUpdateError(err instanceof Error ? err.message : String(err));
-        setUpdateStatus('error');
-        toast.error(t.updater?.installFailed);
+          // Prompt to relaunch
+          toast.success(t.updater?.installComplete);
+
+          // Small delay to show the success message
+          setTimeout(async () => {
+            await relaunch();
+          }, 1500);
+        } catch (err) {
+          console.error('Update download/install failed:', err);
+          setUpdateError(err instanceof Error ? err.message : String(err));
+          setUpdateStatus('error');
+          toast.error(t.updater?.installFailed);
+        }
+      } else if (webUpdateAvailable && swRegistration?.waiting) {
+        // Web: Tell SW to skip waiting and activate
+        setUpdateStatus('ready');
+        swRegistration.waiting.postMessage('skipWaiting');
+        // Page will reload via controllerchange listener
       }
-    } else if (webUpdateAvailable && swRegistration?.waiting) {
-      // Web: Tell SW to skip waiting and activate
-      setUpdateStatus('ready');
-      swRegistration.waiting.postMessage('skipWaiting');
-      // Page will reload via controllerchange listener
-    }
-  }, [updateInfo, t, toast, webUpdateAvailable]);
+    },
+    [updateInfo, t, toast, webUpdateAvailable, encryptionKey]
+  );
+
+  const installWithoutBackup = async () => {
+    const confirmed = await confirm({
+      title: t.updater.installAnyway,
+      message: t.updater.installAnywayConfirm,
+      variant: 'danger',
+      confirmLabel: t.updater.installAnyway,
+    });
+    if (confirmed) await downloadAndInstall(true);
+  };
 
   // Check updates only while their settings section is open.
   useEffect(() => {
@@ -606,7 +640,11 @@ export function AppSettings({
 
                     {/* Update Status */}
                     <div className='flex items-center justify-between'>
-                      <div className='flex items-center gap-3'>
+                      <div
+                        className='flex items-center gap-3'
+                        aria-live='polite'
+                        aria-atomic='true'
+                      >
                         {updateStatus === 'checking' && (
                           <>
                             <Loader2 className='h-4 w-4 animate-spin text-purple-600' />
@@ -650,6 +688,25 @@ export function AppSettings({
                                 >
                                   {t.updater?.viewReleaseNotes}
                                 </button>
+                              )}
+                            </div>
+                          </>
+                        )}
+                        {updateStatus === 'backing-up' && (
+                          <>
+                            <Loader2 className='h-4 w-4 animate-spin text-purple-600' />
+                            <span className='text-sm'>
+                              {t.updater.backingUp}
+                            </span>
+                          </>
+                        )}
+                        {updateStatus === 'backup-failed' && (
+                          <>
+                            <AlertCircle className='h-4 w-4 text-red-600' />
+                            <div className='text-sm text-red-700 dark:text-red-400'>
+                              <p>{t.updater.backupFailed}</p>
+                              {updateError && (
+                                <p className='text-xs'>{updateError}</p>
                               )}
                             </div>
                           </>
@@ -715,10 +772,28 @@ export function AppSettings({
                             {t.updater?.checkNow}
                           </Button>
                         )}
+                        {updateStatus === 'backup-failed' && (
+                          <>
+                            <Button
+                              variant='outline'
+                              size='sm'
+                              onClick={() => setUpdateStatus('available')}
+                            >
+                              {t.common.cancel}
+                            </Button>
+                            <Button
+                              variant='destructive'
+                              size='sm'
+                              onClick={() => void installWithoutBackup()}
+                            >
+                              {t.updater.installAnyway}
+                            </Button>
+                          </>
+                        )}
                         {updateStatus === 'available' && (
                           <Button
                             size='sm'
-                            onClick={downloadAndInstall}
+                            onClick={() => void downloadAndInstall()}
                             className='bg-purple-600 hover:bg-purple-700'
                           >
                             {isWeb ? (
@@ -1103,7 +1178,7 @@ export function AppSettings({
           </DialogHeader>
           <div className='max-h-80 overflow-y-auto rounded border bg-muted/50 p-4'>
             <pre className='text-sm whitespace-pre-wrap'>
-              {updateInfo?.body}
+              {parseLocalizedReleaseNotes(updateInfo?.body, language)}
             </pre>
           </div>
           <DialogFooter>
@@ -1116,7 +1191,7 @@ export function AppSettings({
             <Button
               onClick={() => {
                 setShowReleaseNotes(false);
-                downloadAndInstall();
+                void downloadAndInstall();
               }}
               className='bg-purple-600 hover:bg-purple-700'
             >

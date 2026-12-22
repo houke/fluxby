@@ -299,9 +299,6 @@ export const en: TranslationKeys = {
     },
   },
   updater: {
-    title: 'Software updates',
-    description: 'Check for and install app updates',
-    webDescription: 'Check for app updates',
     checking: 'Checking for updates...',
     upToDate: 'You are running the latest version',
     newVersionAvailable: 'Version {version} is available',
@@ -319,8 +316,6 @@ export const en: TranslationKeys = {
     installComplete: 'Update installed! Restarting...',
     errorOccurred: 'An error occurred',
     clickToCheck: 'Click to check for updates',
-    lastChecked: 'Last checked: {time}',
-    backgroundCheckEnabled: 'Auto-check every 4 hours',
     backingUp: 'Backing up database...',
     backupFailed: 'Database backup failed. Update cancelled.',
     installAnyway: 'Install anyway',

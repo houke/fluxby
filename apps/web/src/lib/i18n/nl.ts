@@ -258,9 +258,6 @@ export interface TranslationKeys {
     };
   };
   updater: {
-    title: string;
-    description: string;
-    webDescription: string;
     checking: string;
     upToDate: string;
     newVersionAvailable: string;
@@ -278,8 +275,6 @@ export interface TranslationKeys {
     installComplete: string;
     errorOccurred: string;
     clickToCheck: string;
-    lastChecked: string;
-    backgroundCheckEnabled: string;
     backingUp: string;
     backupFailed: string;
     installAnyway: string;
@@ -2120,9 +2115,6 @@ export const nl: TranslationKeys = {
     },
   },
   updater: {
-    title: 'Software updates',
-    description: 'Controleer en installeer app updates',
-    webDescription: 'Controleer op app updates',
     checking: 'Controleren op updates...',
     upToDate: 'Je hebt de nieuwste versie',
     newVersionAvailable: 'Versie {version} is beschikbaar',
@@ -2140,8 +2132,6 @@ export const nl: TranslationKeys = {
     installComplete: 'Update geïnstalleerd! Herstarten...',
     errorOccurred: 'Er is een fout opgetreden',
     clickToCheck: 'Klik om te controleren op updates',
-    lastChecked: 'Laatst gecontroleerd: {time}',
-    backgroundCheckEnabled: 'Automatische controle elke 4 uur',
     backingUp: 'Database back-up maken...',
     backupFailed: 'Database back-up mislukt. Update geannuleerd.',
     installAnyway: 'Toch installeren',
