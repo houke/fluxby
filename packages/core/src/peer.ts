@@ -429,6 +429,8 @@ export class PeerSync {
   /** Handlers for "peer unavailable" signalling errors by target peer ID. */
   private dialFailures = new Map<string, (error: Error) => void>();
   private afterKeyExchange = new Map<DataConnection, () => Promise<void>>();
+  /** Key exchanges in progress, for messages that arrive right behind them. */
+  private keyExchanges = new WeakMap<DataConnection, Promise<unknown>>();
   private reconnectTimeouts = new WeakMap<
     DataConnection,
     ReturnType<typeof setTimeout>
@@ -918,6 +920,24 @@ export class PeerSync {
     });
   }
 
+  /** Derive the session key from the other device's public key. */
+  private async acceptPublicKey(
+    conn: DataConnection,
+    publicKey: SyncJsonWebKey
+  ): Promise<SyncEncryptionSession> {
+    const session = await this.ensureEncryptionSession(conn.peer);
+    if (session.isReady)
+      throw new Error('Repeated key exchange is not allowed');
+    const updatedSession = await completeKeyExchange(session, publicKey);
+    if (
+      this.connections.get(conn.peer) !== conn ||
+      this.encryptionSessions.get(conn.peer) !== session
+    )
+      throw new Error('Sync disconnected during key exchange');
+    this.encryptionSessions.set(conn.peer, updatedSession);
+    return updatedSession;
+  }
+
   /**
    * Handle incoming data - decrypt if needed and process
    */
@@ -936,19 +956,9 @@ export class PeerSync {
         publicKey: SyncJsonWebKey;
       };
       try {
-        const session = await this.ensureEncryptionSession(conn.peer);
-        if (session.isReady)
-          throw new Error('Repeated key exchange is not allowed');
-        const updatedSession = await completeKeyExchange(
-          session,
-          keyExchangeMsg.publicKey
-        );
-        if (
-          this.connections.get(conn.peer) !== conn ||
-          this.encryptionSessions.get(conn.peer) !== session
-        )
-          throw new Error('Sync disconnected during key exchange');
-        this.encryptionSessions.set(conn.peer, updatedSession);
+        const exchange = this.acceptPublicKey(conn, keyExchangeMsg.publicKey);
+        this.keyExchanges.set(conn, exchange);
+        const session = await exchange;
         this.sendPublicKeyOnce(conn, session);
         const next = this.afterKeyExchange.get(conn);
         this.afterKeyExchange.delete(conn);
@@ -963,7 +973,15 @@ export class PeerSync {
     // Try to decrypt if it's an encrypted envelope
     let message: PairingMessage;
     if (isEncryptedEnvelope(data)) {
-      const session = this.encryptionSessions.get(conn.peer);
+      let session = this.encryptionSessions.get(conn.peer);
+      if (!session?.isReady) {
+        // A failed exchange is reported by the key-exchange message itself.
+        await this.keyExchanges.get(conn)?.catch(() => undefined);
+        session =
+          this.connections.get(conn.peer) === conn
+            ? this.encryptionSessions.get(conn.peer)
+            : undefined;
+      }
       if (!session?.isReady) {
         peerLog(
           'error',

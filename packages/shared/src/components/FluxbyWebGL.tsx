@@ -559,10 +559,9 @@ export function FluxbyWebGL({
     };
 
     const isCompactAvatar = Math.min(width, height) <= 100;
+    // Only full quality redraws the fur continuously; the rest reuses a cycle.
     const bodyFrameCount =
-      enableEyeTracking && !isCompactAvatar
-        ? 0
-        : qualitySettings.bodyFrameCount || (isCompactAvatar ? 8 : 0);
+      qualitySettings.bodyFrameCount || (isCompactAvatar ? 8 : 0);
     const bodyFps = isCompactAvatar
       ? Math.min(8, qualitySettings.bodyFps)
       : qualitySettings.bodyFps;

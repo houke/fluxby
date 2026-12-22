@@ -280,6 +280,39 @@ describe('paired devices reconnecting after a restart', () => {
     expect(b.errors).not.toHaveBeenCalled();
   });
 
+  it.each([1, 2])(
+    'does not lose a request that arrives while the key is processed (%i)',
+    async (slowCall) => {
+      const pairing = await pairDevices();
+      const a = side('device-a', 'profile-a');
+      const b = side('device-b', 'profile-b');
+      a.sync.restorePairedDevice(pairing.deviceOnA, pairing.secretOnA);
+      b.sync.restorePairedDevice(pairing.deviceOnB, pairing.secretOnB);
+
+      // One of the two devices is slower at deriving the session key.
+      const derive = crypto.subtle.deriveBits.bind(crypto.subtle);
+      let calls = 0;
+      const spy = vi
+        .spyOn(crypto.subtle, 'deriveBits')
+        .mockImplementation(async (...args) => {
+          if (++calls === slowCall)
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          return derive(...args);
+        });
+      try {
+        await b.sync.initialize();
+        await a.sync.initialize();
+        await vi.waitFor(() => {
+          expect(a.sync.getPairedDevices()[0]?.isConnected).toBe(true);
+          expect(b.sync.getPairedDevices()[0]?.isConnected).toBe(true);
+        });
+        expect(calls).toBeGreaterThanOrEqual(2);
+      } finally {
+        spy.mockRestore();
+      }
+    }
+  );
+
   it('refuses a device that cannot prove the pairing secret', async () => {
     const pairing = await pairDevices();
     const a = side('device-a', 'profile-a');
