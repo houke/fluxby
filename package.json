@@ -25,7 +25,7 @@
     "build:pages": "node scripts/build-pages.mjs",
     "build:dist": "node scripts/build-dist.mjs",
     "serve:pages": "npm run build:pages && node scripts/serve-pages.mjs",
-    "generate:api": "npx tsx scripts/generate-api.ts",
+    "generate:api": "tsx scripts/generate-api.ts",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css,md}\"",
@@ -60,10 +60,10 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "jsdom": "^27.3.0",
-    "postcss-selector-parser": "^7.1.6",
     "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "sharp": "^0.35.6",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.76.0",
     "vitest": "^4.1.5"
@@ -79,6 +79,9 @@
     "postcss-selector-parser": "^7.1.6",
     "concurrently": {
       "shell-quote": "1.12.0"
+    },
+    "swagger-jsdoc": {
+      "glob": "^15.0.9"
     }
   }
 }
