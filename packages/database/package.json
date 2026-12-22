@@ -1,6 +1,6 @@
 {
   "name": "@fluxby/database",
-  "version": "1.16.0",
+  "version": "1.16.1",
   "private": true,
   "description": "Universal database layer for Fluxby - SQLite WASM with storage adapters",
   "type": "module",

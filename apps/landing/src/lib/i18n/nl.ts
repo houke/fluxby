@@ -2139,6 +2139,19 @@ export const nl: LandingTranslationKeys = {
     updatesPage: {
       intro:
         'Bekijk wat er nieuw is in Fluxby. Hier vind je alle updates en nieuwe features.',
+      v1161Date: '22 december 2026',
+      v1161Title: 'Release 1.16.1',
+      v1161Description:
+        'Sneller verbinden tussen je apparaten en een soepelere Fluxby op tragere computers.',
+      v1161F1Title: 'Betrouwbaarder verbinden',
+      v1161F1Desc:
+        'Het koppelen of opnieuw verbinden van twee apparaten kon soms meer dan 20 seconden duren, omdat een bericht verloren ging. Dat is opgelost.',
+      v1161F2Title: 'Soepelere Fluxby',
+      v1161F2Desc:
+        'De geanimeerde Fluxby vraagt veel minder van computers zonder grafische kaart.',
+      v1161F3Title: 'Beveiligingsupdates',
+      v1161F3Desc:
+        'Onderdelen van andere makers zijn bijgewerkt, waaronder twee met een bekend beveiligingsprobleem.',
       v1160Date: '22 december 2026',
       v1160Title: 'Release 1.16.0',
       v1160Description:
