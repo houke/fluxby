@@ -11,7 +11,8 @@
  */
 
 import Papa from 'papaparse';
-import { parseImportDate } from '@fluxby/shared';
+// Not from '@fluxby/shared': its React components need a window in development
+import { parseImportDate } from '@fluxby/shared/utils';
 import {
   parseConfiguredCSV,
   prepareConfiguredImport,

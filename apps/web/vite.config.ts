@@ -69,6 +69,11 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
       // In dev mode, resolve @fluxby/* packages to source files for hot-reload
       ...(isDev && {
+        // Before '@fluxby/shared', which would also match this path
+        '@fluxby/shared/utils': path.resolve(
+          packagesPath,
+          'shared/src/utils.ts'
+        ),
         '@fluxby/shared': path.resolve(packagesPath, 'shared/src/index.ts'),
         '@fluxby/database': path.resolve(packagesPath, 'database/src/index.ts'),
         '@fluxby/database/web': path.resolve(

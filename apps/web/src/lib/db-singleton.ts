@@ -20,6 +20,13 @@ export function setGlobalDatabase(db: Database): void {
 }
 
 /**
+ * Get the global database instance (used by the E2E tests)
+ */
+export function getGlobalDatabase(): Database | null {
+  return globalDb;
+}
+
+/**
  * Get the global data service instance
  * Throws if database is not initialized
  */

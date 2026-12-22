@@ -41,6 +41,7 @@ export default defineConfig({
       '@api': path.resolve(__dirname, './apps/api/src'),
       '@shared': path.resolve(__dirname, './packages/shared/src'),
       // Resolve workspace packages to source files for testing
+      '@fluxby/shared/utils': path.resolve(packagesPath, 'shared/src/utils.ts'),
       '@fluxby/shared': path.resolve(packagesPath, 'shared/src/index.ts'),
       '@fluxby/database': path.resolve(packagesPath, 'database/src/index.ts'),
       '@fluxby/database/web': path.resolve(
