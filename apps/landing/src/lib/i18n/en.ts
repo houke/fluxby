@@ -2074,6 +2074,19 @@ export const en: LandingTranslationKeys = {
     updatesPage: {
       intro:
         "See what's new in Fluxby. Here you'll find all updates and new features.",
+      v1161Date: 'December 22, 2026',
+      v1161Title: 'Release 1.16.1',
+      v1161Description:
+        'Faster connections between your devices and a smoother Fluxby on slower computers.',
+      v1161F1Title: 'More reliable connections',
+      v1161F1Desc:
+        'Pairing or reconnecting two devices could sometimes take more than 20 seconds because a message got lost. This is fixed.',
+      v1161F2Title: 'Smoother Fluxby',
+      v1161F2Desc:
+        'The animated Fluxby asks much less of computers without a graphics card.',
+      v1161F3Title: 'Security updates',
+      v1161F3Desc:
+        'Third-party components are up to date, including two with a known security issue.',
       v1160Date: 'December 22, 2026',
       v1160Title: 'Release 1.16.0',
       v1160Description:

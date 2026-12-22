@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.16.1
+
+**Release Date:** 2026-12-22
+
+### Bug Fixes
+
+- **deps:** move postcss-selector-parser past the new security advisory
+- **sync:** keep a message that arrives right behind the key exchange
+
+### Performance Improvements
+
+- **shared:** draw the Fluxby avatar lightly on computers without a GPU
+
+### CI/CD
+
+- **e2e:** run browser tests in the Playwright image
+
+### Chores
+
+- **deps:** 4 dependency updates
+
 ## v1.16.0
 
 **Release Date:** 2026-12-22

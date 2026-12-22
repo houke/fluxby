@@ -1,6 +1,6 @@
 {
   "name": "fluxby",
-  "version": "1.16.0",
+  "version": "1.16.1",
   "private": true,
   "description": "Local-first financial dashboard for bank transaction visualization",
   "type": "module",
@@ -76,7 +76,7 @@
     "better-sqlite3@12.11.1": true
   },
   "overrides": {
-    "postcss-selector-parser": "^7.1.6",
+    "postcss-selector-parser": "^7.1.8",
     "concurrently": {
       "shell-quote": "1.12.0"
     },
