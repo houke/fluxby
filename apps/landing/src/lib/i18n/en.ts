@@ -3164,7 +3164,11 @@ Object.assign(en, {
         storageHeaders: ['Platform', 'Storage', 'Location'],
         storageRows: [
           ['Web', 'OPFS (Origin Private File System)', 'Browser sandbox'],
-          ['Desktop (Tauri)', 'Tauri FS Plugin', 'AppLocalData'],
+          [
+            'Desktop (Tauri)',
+            'IndexedDB, not encrypted by Fluxby',
+            'App webview data',
+          ],
           ['Headless (Node)', 'Node.js fs module', 'Configurable path'],
         ],
         backupLabels: ['Desktop:', 'Web:', 'Format:'],

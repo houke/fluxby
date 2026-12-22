@@ -892,7 +892,9 @@ export function AppSettings({
                         {t.settings?.masterPasswordTitle}
                       </p>
                       <p className='text-xs text-muted-foreground'>
-                        {t.settings?.masterPasswordDescription}
+                        {isWeb
+                          ? t.settings.masterPasswordDescription
+                          : t.settings.masterPasswordDescriptionDesktop}
                       </p>
                     </div>
                     <Dialog
