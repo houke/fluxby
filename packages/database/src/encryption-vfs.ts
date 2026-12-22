@@ -10,6 +10,22 @@
 import { FacadeVFS } from '@journeyapps/wa-sqlite/src/FacadeVFS.js';
 import * as VFS from '@journeyapps/wa-sqlite/src/sqlite-constants.js';
 
+// wa-sqlite asks with the SQLite names, such as "xOpen" for jOpen().
+const ASYNC_METHODS = new Set([
+  'xOpen',
+  'xClose',
+  'xDelete',
+  'xAccess',
+  'xRead',
+  'xWrite',
+  'xTruncate',
+  'xSync',
+  'xFileSize',
+  'xLock',
+  'xUnlock',
+  'xCheckReservedLock',
+]);
+
 export class EncryptionVFS extends FacadeVFS {
   private baseVFS: any;
   private masterKeyRaw: Uint8Array;
@@ -57,34 +73,13 @@ export class EncryptionVFS extends FacadeVFS {
   }
 
   /**
-   * Override hasAsyncMethod to check if the baseVFS method is async.
-   * This is critical for wa-sqlite to know when to expect Promises.
+   * Tell wa-sqlite which methods of THIS class return promises. The answer
+   * must not come from the wrapped VFS: IndexedDB writes synchronously, while
+   * encrypting is always asynchronous. A wrong answer makes SQLite use a
+   * promise as a result code, or call `.then()` on a number.
    */
   hasAsyncMethod(methodName: string): boolean {
-    // Explicit list of async methods in EncryptionVFS
-    const asyncMethods = [
-      'Open',
-      'Close',
-      'Read',
-      'Write',
-      'Truncate',
-      'FileSize',
-      'Sync',
-      'Lock',
-      'Unlock',
-      'CheckReservedLock',
-    ];
-
-    if (asyncMethods.includes(methodName)) {
-      return true;
-    }
-
-    // Check if baseVFS has an async method for this
-    if (this.baseVFS && typeof this.baseVFS.hasAsyncMethod === 'function') {
-      return this.baseVFS.hasAsyncMethod(methodName);
-    }
-
-    return false;
+    return ASYNC_METHODS.has(methodName);
   }
 
   /**
@@ -183,8 +178,10 @@ export class EncryptionVFS extends FacadeVFS {
 
         const pageData = await this.getOrFetchPage(pFile, pageIndex);
         if (!pageData) {
-          // End of file or error
-          return bytesRead > 0 ? VFS.SQLITE_OK : VFS.SQLITE_IOERR_SHORT_READ;
+          // End of file. SQLite requires zeros in the part that was not read;
+          // leaving old memory there can corrupt the database.
+          pData.fill(0, bytesRead);
+          return VFS.SQLITE_IOERR_SHORT_READ;
         }
 
         pData.set(
@@ -316,6 +313,16 @@ export class EncryptionVFS extends FacadeVFS {
     op: number,
     pArg: DataView
   ): number | Promise<number> {
+    if (op === VFS.SQLITE_FCNTL_ROLLBACK_ATOMIC_WRITE) {
+      // The wrapped VFS restores the previous pages and file size.
+      this.physicalSizes.delete(pFile);
+      if (this.cache?.pFile === pFile) this.cache = null;
+      // Encrypting can fail before the first page reaches IndexedDB. Its VFS
+      // has nothing to restore then, and would lose its file metadata.
+      if (this.baseVFS.mapIdToFile?.get(pFile)?.rollback === null) {
+        return VFS.SQLITE_OK;
+      }
+    }
     return this.baseVFS.jFileControl(pFile, op, pArg);
   }
   jSectorSize(pFile: number): number {
@@ -369,10 +376,12 @@ export class EncryptionVFS extends FacadeVFS {
     }
 
     const rc = await this.baseVFS.jRead(pFile, encryptedBlock, physicalOffset);
+    // An incomplete last block lies past the logical end of the file.
+    if (rc === VFS.SQLITE_IOERR_SHORT_READ) return null;
+    // Any other failure must not look like the end of the file: a partial
+    // write would then replace the unread rest of the page with zeros.
     if (rc !== VFS.SQLITE_OK) {
-      // If it's a short read at the end of the file, we might have a partial last block
-      // But in our system we should always have full blocks.
-      return null;
+      throw new Error(`Physical read failed with code ${rc}`);
     }
 
     const decrypted = await this.decryptPage(encryptedBlock);
