@@ -269,8 +269,6 @@ export const en: TranslationKeys = {
         "We'll use your name to personalize your Fluxby experience.",
       namePlaceholder: 'Your name...',
       passwordTitle: 'Secure your data',
-      passwordDescriptionDesktop:
-        'Choose a master password to lock the app. Also turn on disk encryption (FileVault or BitLocker) to protect the stored data. The password cannot be recovered.',
       passwordDescription:
         'Choose a master password to encrypt your financial data. This password is not stored and cannot be recovered. Remember it well!',
       passwordPlaceholder: 'Master password...',
@@ -1121,8 +1119,6 @@ export const en: TranslationKeys = {
     appNameSaveError: 'Your name could not be saved. Try again.',
     masterPasswordTitle: 'Master password',
     masterPasswordDescription: 'Encrypts all your financial data locally',
-    masterPasswordDescriptionDesktop:
-      'Locks the app. Turn on disk encryption (FileVault or BitLocker) to protect the stored data.',
     masterPasswordDialogTitle: 'Change master password',
     masterPasswordDialogDescription:
       'Enter your current password and choose a new password.',

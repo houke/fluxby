@@ -143,7 +143,7 @@ Only commit when all checks pass. Fix any issues before proceeding.
 The Fluxby web app is **100% local-first** and designed to run on **GitHub Pages** without any backend:
 
 - **Web**: SQLite runs in browser via WASM, data stored in OPFS (Origin Private File System)
-- **Desktop (Tauri)**: SQLite via WASM, data stored in the webview's IndexedDB without app-level encryption; pre-update backups go to AppLocalData
+- **Desktop (Tauri)**: SQLite via WASM, data stored in the webview's IndexedDB with the same encryption as the web app (`packages/database/src/encrypted-indexeddb.ts`; localhost development uses this path too); pre-update backups go to AppLocalData
 - **No server required**: The app works entirely offline in the browser
 
 ### API Server (For Developers Only)

@@ -14,7 +14,6 @@ import { PasswordVisibilityToggle } from '@/components/ui/password-visibility-to
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { useEncryption } from '@/contexts/EncryptionContext';
-import { isRunningInTauri } from '@/lib/tauri-bridge';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { preloadTranslations } from '@/lib/i18n';
 import { useProfile } from '@/contexts/ProfileContext';
@@ -503,10 +502,7 @@ export function SecuritySetup({ onSetupComplete }: SecuritySetupProps) {
             <p className='mt-2 text-sm text-muted-foreground'>
               {step === 'language' && texts.languageDescription}
               {step === 'name' && texts.nameDescription}
-              {step === 'password' &&
-                (isRunningInTauri()
-                  ? texts.passwordDescriptionDesktop
-                  : texts.passwordDescription)}
+              {step === 'password' && texts.passwordDescription}
             </p>
           </CardHeader>
 

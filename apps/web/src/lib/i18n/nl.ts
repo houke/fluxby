@@ -232,7 +232,6 @@ export interface TranslationKeys {
       namePlaceholder: string;
       passwordTitle: string;
       passwordDescription: string;
-      passwordDescriptionDesktop: string;
       passwordPlaceholder: string;
       confirmPlaceholder: string;
       passwordHint: string;
@@ -982,7 +981,6 @@ export interface TranslationKeys {
     appNameSaveError: string;
     masterPasswordTitle: string;
     masterPasswordDescription: string;
-    masterPasswordDescriptionDesktop: string;
     masterPasswordDialogTitle: string;
     masterPasswordDialogDescription: string;
     masterPasswordWarning: string;
@@ -2085,8 +2083,6 @@ export const nl: TranslationKeys = {
       nameDescription: 'We gebruiken je naam om Fluxby persoonlijker te maken.',
       namePlaceholder: 'Je naam...',
       passwordTitle: 'Beveilig je gegevens',
-      passwordDescriptionDesktop:
-        'Kies een hoofdwachtwoord om de app te vergrendelen. Zet ook schijfversleuteling (FileVault of BitLocker) aan om de opgeslagen gegevens te beschermen. Het wachtwoord kan niet worden hersteld.',
       passwordDescription:
         'Kies een hoofdwachtwoord om je financiële gegevens te versleutelen. Dit wachtwoord wordt niet opgeslagen en kan niet worden hersteld. Onthoud het goed!',
       passwordPlaceholder: 'Hoofdwachtwoord...',
@@ -2950,8 +2946,6 @@ export const nl: TranslationKeys = {
       'Je naam kon niet worden opgeslagen. Probeer het opnieuw.',
     masterPasswordTitle: 'Master wachtwoord',
     masterPasswordDescription: 'Versleutelt al je financiële gegevens lokaal',
-    masterPasswordDescriptionDesktop:
-      'Vergrendelt de app. Zet schijfversleuteling (FileVault of BitLocker) aan om de opgeslagen gegevens te beschermen.',
     masterPasswordDialogTitle: 'Master wachtwoord wijzigen',
     masterPasswordDialogDescription:
       'Voer je huidige wachtwoord in en kies een nieuw wachtwoord.',

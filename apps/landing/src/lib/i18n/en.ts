@@ -3166,7 +3166,7 @@ Object.assign(en, {
           ['Web', 'OPFS (Origin Private File System)', 'Browser sandbox'],
           [
             'Desktop (Tauri)',
-            'IndexedDB, not encrypted by Fluxby',
+            'IndexedDB, encrypted by Fluxby',
             'App webview data',
           ],
           ['Headless (Node)', 'Node.js fs module', 'Configurable path'],

@@ -3369,7 +3369,7 @@ Object.assign(nl, {
           ['Web', 'OPFS (Origin Private File System)', 'Browseromgeving'],
           [
             'Desktop (Tauri)',
-            'IndexedDB, niet versleuteld door Fluxby',
+            'IndexedDB, versleuteld door Fluxby',
             'Webview-gegevens van de app',
           ],
           ['Headless (Node)', 'Node.js fs-module', 'Instelbaar pad'],
