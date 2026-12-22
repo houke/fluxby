@@ -914,7 +914,8 @@ export const en: TranslationKeys = {
     description: 'Description',
     save: 'Save',
     cancel: 'Cancel',
-    deleteConfirm: 'Are you sure you want to delete this category?',
+    deleteConfirm:
+      'Are you sure you want to delete this category? Its rules and budgets are deleted too. Its transactions become uncategorized and its subcategories become main categories.',
     rules: 'Rules',
     addKeywords: 'Add keywords',
     keywordsPlaceholder: 'e.g. Albert Heijn, Jumbo, AH',

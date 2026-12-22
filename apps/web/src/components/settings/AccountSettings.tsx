@@ -548,12 +548,8 @@ export function AccountSettings() {
   const deleteMutation = useMutation({
     mutationFn: api.deleteAccount,
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ['accounts', activeProfileId],
-      }); // Clear form after successful creation
-      setNewIban('');
-      setNewName('');
-      setNewType('checking');
+      // The account's transactions are gone too, so every total changes.
+      queryClient.invalidateQueries();
     },
   });
 

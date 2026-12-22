@@ -464,9 +464,8 @@ export default function Categories() {
   const deleteCategoryMutation = useMutation({
     mutationFn: dataService.deleteCategory,
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ['categories', activeProfileId],
-      });
+      // Rules, budgets and transactions change along with the category.
+      queryClient.invalidateQueries();
       setToast({ message: t.categories.toastDeleted, type: 'success' });
     },
   });
