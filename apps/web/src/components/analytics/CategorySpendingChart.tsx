@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
+import { formatAxisAmount } from '@/lib/chart';
 import {
   BarChart,
   Bar,
@@ -99,12 +100,10 @@ export function CategorySpendingChart({
         <div className='h-full w-[50px] flex-shrink-0 border-r bg-card'>
           <ResponsiveContainer width='100%' height='100%'>
             <BarChart data={filteredData}>
+              {/* Keeps the amounts level with the bars above the labels */}
+              <XAxis tick={false} axisLine={false} tickLine={false} />
               <YAxis
-                tickFormatter={(value) =>
-                  value >= 1000
-                    ? `€${(value / 1000).toFixed(0)}k`
-                    : `€${Math.round(value)}`
-                }
+                tickFormatter={formatAxisAmount}
                 tick={{
                   fill: 'hsl(var(--muted-foreground))',
                   fontSize: 11,

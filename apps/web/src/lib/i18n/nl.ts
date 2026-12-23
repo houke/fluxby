@@ -349,6 +349,7 @@ export interface TranslationKeys {
     monthlyIncome: string;
     incomeVsExpenses: string;
     dailyExpenses: string;
+    monthlyExpenses: string;
     forecast: string;
     periodSummary: string;
     totalIncome: string;
@@ -2208,6 +2209,7 @@ export const nl: TranslationKeys = {
     monthlyIncome: 'Maandelijkse inkomsten',
     incomeVsExpenses: 'Inkomsten vs uitgaven',
     dailyExpenses: 'Dagelijkse uitgaven',
+    monthlyExpenses: 'Maandelijkse uitgaven',
     forecast: 'Voorspelling',
     periodSummary: 'Periode samenvatting',
     totalIncome: 'Totaal inkomsten',

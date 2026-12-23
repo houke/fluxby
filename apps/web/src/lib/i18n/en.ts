@@ -392,6 +392,7 @@ export const en: TranslationKeys = {
     monthlyIncome: 'Monthly income',
     incomeVsExpenses: 'Income vs expenses',
     dailyExpenses: 'Daily expenses',
+    monthlyExpenses: 'Monthly expenses',
     forecast: 'Forecast',
     periodSummary: 'Period summary',
     totalIncome: 'Total income',
