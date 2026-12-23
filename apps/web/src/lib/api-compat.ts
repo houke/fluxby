@@ -20,7 +20,7 @@ import {
   type MonthlyReview,
 } from '@fluxby/shared';
 import { readFromOPFSSync, isSettingsCacheInitialized } from '@fluxby/database';
-import { getStoredLanguage, getTranslations } from './i18n';
+import { getStoredLanguage } from './i18n';
 import { importToolsTranslations } from './i18n/import-tools';
 import type { RestoreBackupOptions } from './data/backup';
 
@@ -758,6 +758,7 @@ export const api = {
     name: string;
     description?: string;
     notes?: string;
+    originalName?: string;
   }) => {
     const ds = getDataService();
     return ds.createAddressBookEntry(data);
@@ -1351,47 +1352,7 @@ export const api = {
     return { added };
   },
 
-  markIbanAsShared: async (iban: string, providerName?: string) => {
-    const ds = getDataService();
-    // Add to shared_ibans table
-    const id = crypto.randomUUID();
-    const now = Date.now();
-    await (
-      ds as unknown as {
-        db: { runAsync: (sql: string, params: unknown[]) => Promise<void> };
-      }
-    ).db?.runAsync?.(
-      'INSERT OR REPLACE INTO shared_ibans (id, iban, provider_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
-      [
-        id,
-        iban,
-        providerName || getTranslations().common.unknownProvider,
-        now,
-        now,
-      ]
-    );
-    return { success: true };
-  },
-
-  removeSharedIban: async (iban: string) => {
-    const ds = getDataService();
-    await (
-      ds as unknown as {
-        db: { runAsync: (sql: string, params: unknown[]) => Promise<void> };
-      }
-    ).db?.runAsync?.(
-      'UPDATE shared_ibans SET is_deleted = 1, updated_at = ? WHERE iban = ?',
-      [Date.now(), iban]
-    );
-    return { success: true };
-  },
-
-  detectSharedIbans: async () => {
-    // Returns IBANs that appear with multiple different merchant names
-    const ds = getDataService();
-    const sharedIbans = await ds.getSharedIbans();
-    return { sharedIbans, count: sharedIbans.length };
-  },
+  detectSharedIbans: async () => getDataService().detectSharedIbans(),
 
   resolveSharedIban: async (
     iban: string,
@@ -1403,10 +1364,14 @@ export const api = {
     return ds.resolveSharedIban(iban, name, originalNames, contactId);
   },
 
-  addContactIban: async (contactId: string, iban: string) => {
+  addContactIban: async (
+    contactId: string,
+    iban: string,
+    originalName?: string
+  ) => {
     const ds = getDataService();
     // Add the IBAN to the contact's contact_ibans table and sync transactions
-    return ds.addContactIban(contactId, iban);
+    return ds.addContactIban(contactId, iban, originalName);
   },
 
   splitContact: async (
@@ -1418,25 +1383,7 @@ export const api = {
     newContacts: Array<{ id: string; iban: string; name: string }>;
   }> => {
     const ds = getDataService();
-    const newContacts: Array<{ id: string; iban: string; name: string }> = [];
-
-    // Create new contacts for each IBAN
-    for (let i = 0; i < ibans.length; i++) {
-      const result = await ds.createAddressBookEntry({
-        iban: ibans[i],
-        name: names[i] || ibans[i],
-      });
-      newContacts.push({
-        id: result.data.id,
-        iban: ibans[i],
-        name: names[i] || ibans[i],
-      });
-    }
-
-    // Delete original contact
-    await ds.deleteAddressBookEntry(contactId);
-
-    return { success: true, newContacts };
+    return ds.splitContact(contactId, ibans, names);
   },
 
   // ============= Category Methods =============

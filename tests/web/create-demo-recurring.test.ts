@@ -19,6 +19,7 @@ describe('web createDemoData recurring patterns', () => {
         return fn(this as AsyncDatabaseConnection);
       },
       queryOneAsync: async () => null,
+      queryAsync: async () => [],
       runAsync: async (sql: string, params: unknown[]) => {
         if (sql.includes('INSERT INTO transactions')) {
           for (let index = 0; index < params.length; index += 17) {

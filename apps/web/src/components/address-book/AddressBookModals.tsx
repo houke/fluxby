@@ -163,7 +163,6 @@ export const AddressBookModals = React.memo<AddressBookModalsProps>(
                 </div>
               ) : (
                 editModalGroups.map((group) => {
-                  const isMultiEntry = group.entries.length > 1;
                   const isSplit = group.isSplit;
 
                   if (isSplit) {
@@ -222,6 +221,9 @@ export const AddressBookModals = React.memo<AddressBookModalsProps>(
                                         size='sm'
                                         variant='outline'
                                         className='h-8 w-8 rounded-md p-0 hover:border-purple-600 hover:bg-purple-600 hover:text-white'
+                                        aria-label={
+                                          t.addressBook.assignToExisting
+                                        }
                                         disabled={isAddIbanPending}
                                       >
                                         <UserPlus className='h-4 w-4' />
@@ -322,143 +324,62 @@ export const AddressBookModals = React.memo<AddressBookModalsProps>(
                                 </div>
                               </PopoverContent>
                             </Popover>
-                            <Button
-                              size='sm'
-                              className='h-8 w-8 rounded-md bg-purple-600 p-0 hover:bg-purple-700'
-                              onClick={() =>
-                                onResolveShared(
-                                  {
-                                    iban: selectedSharedIban.iban,
-                                    name:
-                                      (
-                                        splitInputValues[entry.name] ??
-                                        entry.name
-                                      ).trim() || entry.name,
-                                    originalNames: [entry.name],
-                                  },
-                                  {
-                                    onSuccess: () => {
-                                      setEditModalGroups((prev) =>
-                                        prev
-                                          .map((g) =>
-                                            g.id === group.id
-                                              ? {
-                                                  ...g,
-                                                  entries: g.entries.filter(
-                                                    (
-                                                      _: SharedIbanEntry,
-                                                      i: number
-                                                    ) => i !== entryIdx
-                                                  ),
-                                                }
-                                              : g
-                                          )
-                                          .filter((g) => g.entries.length > 0)
-                                      );
-                                    },
-                                  }
-                                )
-                              }
-                              disabled={isResolvePending}
-                            >
-                              <Plus className='h-4 w-4' />
-                            </Button>
+                            <TooltipProvider delayDuration={100}>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    size='sm'
+                                    aria-label={t.addressBook.addToAddressBook}
+                                    className='h-8 w-8 rounded-md bg-purple-600 p-0 hover:bg-purple-700'
+                                    onClick={() =>
+                                      onResolveShared(
+                                        {
+                                          iban: selectedSharedIban.iban,
+                                          name:
+                                            (
+                                              splitInputValues[entry.name] ??
+                                              entry.name
+                                            ).trim() || entry.name,
+                                          originalNames: [entry.name],
+                                        },
+                                        {
+                                          onSuccess: () => {
+                                            setEditModalGroups((prev) =>
+                                              prev
+                                                .map((g) =>
+                                                  g.id === group.id
+                                                    ? {
+                                                        ...g,
+                                                        entries:
+                                                          g.entries.filter(
+                                                            (
+                                                              _: SharedIbanEntry,
+                                                              i: number
+                                                            ) => i !== entryIdx
+                                                          ),
+                                                      }
+                                                    : g
+                                                )
+                                                .filter(
+                                                  (g) => g.entries.length > 0
+                                                )
+                                            );
+                                          },
+                                        }
+                                      )
+                                    }
+                                    disabled={isResolvePending}
+                                  >
+                                    <Plus className='h-4 w-4' />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  {t.addressBook.addToAddressBook}
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
                           </div>
                         ))}
-                      </div>
-                    );
-                  }
-
-                  if (isMultiEntry) {
-                    return (
-                      <div
-                        key={group.id}
-                        className='rounded-lg border-2 border-dashed border-purple-300 bg-purple-50/50 p-3 dark:border-purple-700 dark:bg-purple-950/20'
-                      >
-                        <div className='mb-3 flex items-center justify-between gap-2'>
-                          <div className='flex items-center gap-2'>
-                            <Users className='h-4 w-4 text-purple-600' />
-                            <span className='text-sm font-medium text-purple-700 dark:text-purple-300'>
-                              {t.addressBook?.possibleDuplicates?.replace(
-                                '{count}',
-                                String(group.entries.length)
-                              )}
-                            </span>
-                          </div>
-                          <Button
-                            variant='ghost'
-                            size='sm'
-                            className='text-purple-600 hover:bg-purple-600 hover:text-white'
-                            onClick={() =>
-                              setEditModalGroups((prev) =>
-                                prev.map((g) =>
-                                  g.id === group.id
-                                    ? { ...g, isSplit: true }
-                                    : g
-                                )
-                              )
-                            }
-                          >
-                            <Scissors className='mr-1 h-4 w-4' />
-                            {t.addressBook?.split}
-                          </Button>
-                        </div>
-                        <div className='mb-3 flex flex-wrap gap-1.5'>
-                          {group.entries.map((entry, idx: number) => (
-                            <span
-                              key={idx}
-                              className='rounded border bg-white px-2 py-1 text-xs dark:bg-card'
-                            >
-                              {entry.name}{' '}
-                              <span className='text-muted-foreground'>
-                                ({entry.transactionCount})
-                              </span>
-                            </span>
-                          ))}
-                        </div>
-                        <div className='flex items-center gap-2'>
-                          <Input
-                            value={group.editedName || ''}
-                            onChange={(e) =>
-                              setEditModalGroups((prev) =>
-                                prev.map((g) =>
-                                  g.id === group.id
-                                    ? { ...g, editedName: e.target.value }
-                                    : g
-                                )
-                              )
-                            }
-                            className='h-9 flex-1'
-                            placeholder={t.transactions.nameForAddressBook}
-                          />
-                          <Button
-                            className='bg-purple-600 hover:bg-purple-700'
-                            onClick={() =>
-                              onResolveShared(
-                                {
-                                  iban: selectedSharedIban.iban,
-                                  name: (group.editedName || '').trim(),
-                                  originalNames: group.entries.map(
-                                    (e) => e.name
-                                  ),
-                                },
-                                {
-                                  onSuccess: () =>
-                                    setEditModalGroups((prev) =>
-                                      prev.filter((g) => g.id !== group.id)
-                                    ),
-                                }
-                              )
-                            }
-                            disabled={
-                              !(group.editedName || '').trim() ||
-                              isResolvePending
-                            }
-                          >
-                            <Merge className='mr-1 h-4 w-4' />
-                            {t.addressBook?.merge}
-                          </Button>
-                        </div>
                       </div>
                     );
                   }
@@ -466,58 +387,94 @@ export const AddressBookModals = React.memo<AddressBookModalsProps>(
                   return (
                     <div
                       key={group.id}
-                      className='flex items-end gap-3 rounded-lg border bg-card p-3'
+                      className='rounded-lg border-2 border-dashed border-purple-300 bg-purple-50/50 p-3 dark:border-purple-700 dark:bg-purple-950/20'
                     >
-                      <div className='min-w-0 flex-1'>
-                        <div className='flex flex-wrap items-center gap-2'>
-                          <span className='font-medium'>
-                            {group.entries[0].name}
-                          </span>
-                          <span className='text-xs text-muted-foreground'>
-                            ({group.entries[0].transactionCount}{' '}
-                            {t.common.transactions})
-                          </span>
-                        </div>
-                        <div className='mt-2'>
-                          <Input
-                            value={group.editedName}
-                            onChange={(e) =>
-                              setEditModalGroups((prev) =>
-                                prev.map((g) =>
-                                  g.id === group.id
-                                    ? { ...g, editedName: e.target.value }
-                                    : g
+                      <div className='mb-3 flex items-center justify-between gap-2'>
+                        <div className='flex items-center gap-2'>
+                          <Users className='h-4 w-4 text-purple-600' />
+                          <span className='text-sm font-medium text-purple-700 dark:text-purple-300'>
+                            {t.addressBook.possibleDuplicates
+                              .replace('{count}', String(group.entries.length))
+                              .replace(
+                                '{transactions}',
+                                String(
+                                  group.entries.reduce(
+                                    (sum, e) => sum + e.transactionCount,
+                                    0
+                                  )
                                 )
-                              )
-                            }
-                            className='h-8 text-sm'
-                          />
+                              )}
+                          </span>
                         </div>
+                        <Button
+                          variant='ghost'
+                          size='sm'
+                          className='text-purple-600 hover:bg-purple-600 hover:text-white'
+                          onClick={() =>
+                            setEditModalGroups((prev) =>
+                              prev.map((g) =>
+                                g.id === group.id ? { ...g, isSplit: true } : g
+                              )
+                            )
+                          }
+                        >
+                          <Scissors className='mr-1 h-4 w-4' />
+                          {t.addressBook?.split}
+                        </Button>
                       </div>
-                      <Button
-                        size='sm'
-                        className='h-8 w-8 rounded-md bg-purple-600 p-0 hover:bg-purple-700'
-                        onClick={() =>
-                          onResolveShared(
-                            {
-                              iban: selectedSharedIban.iban,
-                              name: (group.editedName || '').trim(),
-                              originalNames: [group.entries[0].name],
-                            },
-                            {
-                              onSuccess: () =>
-                                setEditModalGroups((prev) =>
-                                  prev.filter((g) => g.id !== group.id)
-                                ),
-                            }
-                          )
-                        }
-                        disabled={
-                          !(group.editedName || '').trim() || isResolvePending
-                        }
-                      >
-                        <Plus className='h-4 w-4' />
-                      </Button>
+                      <div className='mb-3 flex flex-wrap gap-1.5'>
+                        {group.entries.map((entry, idx: number) => (
+                          <span
+                            key={idx}
+                            className='rounded border bg-white px-2 py-1 text-xs dark:bg-card'
+                          >
+                            {entry.name}{' '}
+                            <span className='text-muted-foreground'>
+                              ({entry.transactionCount})
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                      <div className='flex items-center gap-2'>
+                        <Input
+                          value={group.editedName || ''}
+                          onChange={(e) =>
+                            setEditModalGroups((prev) =>
+                              prev.map((g) =>
+                                g.id === group.id
+                                  ? { ...g, editedName: e.target.value }
+                                  : g
+                              )
+                            )
+                          }
+                          className='h-9 flex-1'
+                          placeholder={t.transactions.nameForAddressBook}
+                        />
+                        <Button
+                          className='bg-purple-600 hover:bg-purple-700'
+                          onClick={() =>
+                            onResolveShared(
+                              {
+                                iban: selectedSharedIban.iban,
+                                name: (group.editedName || '').trim(),
+                                originalNames: group.entries.map((e) => e.name),
+                              },
+                              {
+                                onSuccess: () =>
+                                  setEditModalGroups((prev) =>
+                                    prev.filter((g) => g.id !== group.id)
+                                  ),
+                              }
+                            )
+                          }
+                          disabled={
+                            !(group.editedName || '').trim() || isResolvePending
+                          }
+                        >
+                          <Merge className='mr-1 h-4 w-4' />
+                          {t.addressBook?.merge}
+                        </Button>
+                      </div>
                     </div>
                   );
                 })
@@ -578,7 +535,9 @@ export const AddressBookModals = React.memo<AddressBookModalsProps>(
                 <p>{t.addressBook.noContactSelected}</p>
               )}
               {splitNameWarning && (
-                <p className='text-sm text-amber-600'>{splitNameWarning}</p>
+                <p className='text-sm text-amber-700 dark:text-amber-400'>
+                  {splitNameWarning}
+                </p>
               )}
             </div>
             <DialogFooter>
@@ -597,6 +556,10 @@ export const AddressBookModals = React.memo<AddressBookModalsProps>(
                     const names = ibans.map(
                       (i) => splitIbanNames[i] || splitContact.name
                     );
+                    if (new Set(names.map((name) => name.trim())).size < 2) {
+                      setSplitNameWarning(t.addressBook.nameEqualsOriginal);
+                      return;
+                    }
                     await onSplitContact({
                       contactId: splitContact.id,
                       ibans,

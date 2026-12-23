@@ -4,6 +4,7 @@ import { useProfile } from '@/contexts/ProfileContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useMemo } from 'react';
+import { refreshContacts } from './useSharedIbans';
 import type { AddressBookEntry, SharedIban } from '@fluxby/shared';
 
 // Extend AddressBookEntry with stats returned by the API
@@ -49,7 +50,6 @@ export function useAddressBook(options: { enabled?: boolean } = {}) {
     enabled: !!activeProfileId && (options.enabled ?? true),
     staleTime: 10 * 60 * 1000, // 10 minutes - address book data rarely changes, only after imports
     gcTime: 15 * 60 * 1000, // 15 minutes - keep in cache even when component unmounts
-    refetchOnMount: false, // Don't refetch when component mounts if data exists
   });
 
   const { data: cleanupRules, isLoading: loadingCleanupRules } = useQuery<
@@ -60,7 +60,6 @@ export function useAddressBook(options: { enabled?: boolean } = {}) {
     enabled: !!activeProfileId && (options.enabled ?? true),
     staleTime: 5 * 60 * 1000, // 5 minutes - cleanup rules rarely change
     gcTime: 10 * 60 * 1000, // 10 minutes - keep in cache
-    refetchOnMount: false,
   });
 
   // Use optimized getSuggestedContacts that only queries non-addressbook IBANs
@@ -79,7 +78,6 @@ export function useAddressBook(options: { enabled?: boolean } = {}) {
       enabled: !!activeProfileId && (options.enabled ?? true),
       staleTime: 10 * 60 * 1000, // 10 minutes - suggested contacts rarely change
       gcTime: 15 * 60 * 1000, // 15 minutes - keep in cache
-      refetchOnMount: false,
     });
 
   const { data: sharedIbans = [] } = useQuery<SharedIban[]>({
@@ -101,24 +99,7 @@ export function useAddressBook(options: { enabled?: boolean } = {}) {
   const createContactMutation = useMutation({
     mutationFn: api.createAddressBookEntry,
     onSuccess: async (result) => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ['addressbook', activeProfileId],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['suggestedContacts', activeProfileId],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['topAccounts', activeProfileId],
-          exact: false,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['transactions', activeProfileId],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['sharedIbans', activeProfileId],
-        }),
-      ]);
+      await refreshContacts(queryClient, activeProfileId);
 
       const mergedResult = result as
         { merged?: boolean; mergeReason?: 'name' | 'iban' } | undefined;
@@ -146,19 +127,7 @@ export function useAddressBook(options: { enabled?: boolean } = {}) {
       data: { name?: string; description?: string };
     }) => api.updateAddressBookEntry(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ['addressbook', activeProfileId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ['suggestedContacts', activeProfileId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ['topAccounts', activeProfileId],
-        exact: false,
-      });
-      queryClient.invalidateQueries({
-        queryKey: ['transactions', activeProfileId],
-      });
+      void refreshContacts(queryClient, activeProfileId);
       toast.success(t.addressBook?.contactUpdated);
     },
     onError: (error: Error) =>
@@ -168,22 +137,7 @@ export function useAddressBook(options: { enabled?: boolean } = {}) {
   const deleteContactMutation = useMutation({
     mutationFn: api.deleteAddressBookEntry,
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ['addressbook', activeProfileId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ['suggestedContacts', activeProfileId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ['topAccounts', activeProfileId],
-        exact: false,
-      });
-      queryClient.invalidateQueries({
-        queryKey: ['transactions', activeProfileId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ['sharedIbans', activeProfileId],
-      });
+      void refreshContacts(queryClient, activeProfileId);
       toast.success(t.addressBook?.contactDeleted);
     },
     onError: (error: Error) =>
@@ -270,15 +224,7 @@ export function useAddressBook(options: { enabled?: boolean } = {}) {
       name?: string;
     }) => api.mergeContacts(contactIds, name),
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ['addressbook', activeProfileId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ['sharedIbans', activeProfileId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ['transactions', activeProfileId],
-      });
+      void refreshContacts(queryClient, activeProfileId);
       toast.success(t.addressBook?.contactsMerged);
     },
     onError: (error: Error) =>

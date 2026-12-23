@@ -124,7 +124,7 @@ describe('data service bulk operation performance', () => {
       50
     );
     const sqlPages = query.mock.calls.filter(([sql]) =>
-      sql.includes('FROM transactions')
+      sql.includes('SELECT t.id, t.date, t.amount')
     );
     expect(sqlPages.every(([sql]) => sql.includes('LIMIT ? OFFSET ?'))).toBe(
       true

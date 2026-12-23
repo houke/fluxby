@@ -1965,6 +1965,22 @@ export const nl: LandingTranslationKeys = {
     updatesPage: {
       intro:
         'Bekijk wat er nieuw is in Fluxby. Hier vind je alle updates en nieuwe features.',
+      v1172Date: '23 december 2026',
+      v1172Title: 'Release 1.17.2',
+      v1172Description:
+        'Winkels die samen één IBAN gebruiken, blijven nu uit elkaar, en een import verwijdert geen contacten meer.',
+      v1172F1Title: 'Gedeelde IBANs per winkel',
+      v1172F1Desc:
+        'Gebruiken meerdere winkels dezelfde IBAN, dan bepaalt de naam bij welk contact een transactie hoort. Fluxby onthoudt je keuze bij een volgende import en laat nieuwe namen aan jou over.',
+      v1172F2Title: 'Contacten blijven behouden',
+      v1172F2Desc:
+        'Een contact dat je een andere naam gaf, blijft bestaan na een import. Contacten die eerder zo verdwenen, komen waar mogelijk eenmalig terug.',
+      v1172F3Title: 'Veilig samenvoegen en splitsen',
+      v1172F3Desc:
+        'Alleen namen die op elkaar lijken, worden samen aangeboden. Bij samenvoegen en splitsen gaan de juiste transacties mee.',
+      v1172F4Title: 'Adresboek is direct bijgewerkt',
+      v1172F4Desc:
+        'Na een import zie je nieuwe contacten en namen meteen. Voorgestelde contacten en opnieuw zoeken naar gedeelde IBANs werken weer.',
       v1171Date: '23 december 2026',
       v1171Title: 'Release 1.17.1',
       v1171Description:
@@ -2813,7 +2829,7 @@ Object.assign(nl, {
       featuresTitle: 'Belangrijkste functies',
       autoExtractionTitle: 'Voorgestelde contacten',
       autoExtractionText:
-        'Na een import kunnen tegenpartijen met een nieuwe IBAN bij Voorgestelde contacten verschijnen. Beoordeel en voeg elk contact zelf toe; een import voegt contacten niet automatisch toe.',
+        'Na een import komt een nieuwe tegenpartij met één IBAN en één naam in je adresboek. Heeft een IBAN meerdere namen, dan voegt Fluxby niets toe en kies jij zelf bij Gedeelde IBANs.',
       jevMatchesTitle: 'Matches met Jev beoordelen',
       jevMatchesText:
         'Als je je TypeSafe-sleutel hebt ingesteld, kan Jev voorstellen dat een onbekende IBAN bij een bestaand contact hoort. Bevestig of sla elke suggestie over; contacten worden niet automatisch samengevoegd.',
@@ -2822,7 +2838,7 @@ Object.assign(nl, {
         'Banken voegen soms technische tekst toe aan transactienamen, zoals “via Mollie”. Maak regels om die tekst automatisch te verwijderen.',
       sharedIbansTitle: 'Gedeelde IBAN’s',
       sharedIbansText:
-        'Betaalproviders gebruiken soms één IBAN voor meerdere winkels. Bepaal of die namen bij dezelfde winkel horen of apart moeten blijven.',
+        'Betaalproviders gebruiken soms één IBAN voor meerdere winkels. Bij Gedeelde IBANs geef je elke naam een eigen contact of koppel je de naam aan een bestaand contact. Alleen namen die op elkaar lijken, worden samen aangeboden. Fluxby onthoudt je keuze: bij een volgende import komt dezelfde naam bij hetzelfde contact en wachten nieuwe namen op jou.',
       managingTitle: 'Contacten beheren',
       managingText:
         'Je kunt contacten toevoegen, bewerken en opschoonregels instellen:',

@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   BookOpen,
+  BookUser,
   Brain,
   Building2,
   Code,
@@ -13,6 +14,7 @@ import {
   Globe,
   HardDrive,
   Lock,
+  Merge,
   Monitor,
   Palette,
   Plus,
@@ -23,6 +25,7 @@ import {
   Share2,
   Shield,
   Sparkles,
+  Store,
   Sun,
   Tag,
   Target,
@@ -39,6 +42,34 @@ const UpdatesContent = () => {
   const updatesPage = t.legal?.updatesPage;
 
   const releases = [
+    {
+      version: '1.17.2',
+      date: updatesPage?.v1172Date,
+      title: updatesPage?.v1172Title,
+      description: updatesPage?.v1172Description,
+      features: [
+        {
+          icon: Store,
+          title: updatesPage?.v1172F1Title,
+          description: updatesPage?.v1172F1Desc,
+        },
+        {
+          icon: BookUser,
+          title: updatesPage?.v1172F2Title,
+          description: updatesPage?.v1172F2Desc,
+        },
+        {
+          icon: Merge,
+          title: updatesPage?.v1172F3Title,
+          description: updatesPage?.v1172F3Desc,
+        },
+        {
+          icon: RefreshCw,
+          title: updatesPage?.v1172F4Title,
+          description: updatesPage?.v1172F4Desc,
+        },
+      ],
+    },
     {
       version: '1.17.1',
       date: updatesPage?.v1171Date,

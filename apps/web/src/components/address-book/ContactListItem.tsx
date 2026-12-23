@@ -341,13 +341,13 @@ export const ContactListItem = memo(function ContactListItem({
                 </p>
                 <div className='flex items-center justify-end gap-2 text-xs'>
                   {(contact.totalIncome || 0) > 0 && (
-                    <span className='flex items-center text-emerald-600'>
+                    <span className='flex items-center text-emerald-700 dark:text-emerald-400'>
                       <ArrowUpRight className='mr-0.5 h-3 w-3' />
                       <Currency amount={contact.totalIncome || 0} />
                     </span>
                   )}
                   {(contact.totalExpenses || 0) > 0 && (
-                    <span className='flex items-center text-red-600'>
+                    <span className='flex items-center text-red-700 dark:text-red-400'>
                       <ArrowDownRight className='mr-0.5 h-3 w-3' />
                       <Currency amount={contact.totalExpenses || 0} />
                     </span>
@@ -435,7 +435,9 @@ export const ContactListItem = memo(function ContactListItem({
                   <div
                     className={cn(
                       'shrink-0 font-bold',
-                      tx.amount > 0 ? 'text-emerald-600' : 'text-rose-600'
+                      tx.amount > 0
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-rose-700 dark:text-rose-400'
                     )}
                   >
                     {tx.amount > 0 ? '+' : ''}

@@ -1,9 +1,38 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useProfile } from '@/contexts/ProfileContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import type { SharedIban } from '@fluxby/shared';
+
+/**
+ * Refresh everything that shows contacts or their transactions. Contact lists
+ * do not refetch when a page opens, so inactive ones are refreshed as well.
+ */
+export const refreshContacts = (
+  queryClient: QueryClient,
+  profileId: string | null
+) =>
+  Promise.all(
+    [
+      'addressbook',
+      'suggestedContacts',
+      'topAccounts',
+      'sharedIbans',
+      'transactions',
+      'contact-transactions',
+    ].map((key) =>
+      queryClient.invalidateQueries({
+        queryKey: [key, profileId],
+        refetchType: 'all',
+      })
+    )
+  );
 
 export function useSharedIbans() {
   const { activeProfileId } = useProfile();
@@ -13,36 +42,16 @@ export function useSharedIbans() {
 
   const { data: sharedIbans = [], isLoading } = useQuery<SharedIban[]>({
     queryKey: ['sharedIbans', activeProfileId],
-    queryFn: async () => {
-      // eslint-disable-next-line no-console
-      console.log(
-        '[useSharedIbans] Fetching shared IBANs for profile:',
-        activeProfileId
-      );
-      try {
-        const result = await api.getSharedIbans();
-        return result;
-      } catch (err) {
-        console.error('[useSharedIbans] Error fetching:', err);
-        throw err;
-      }
-    },
+    queryFn: () => api.getSharedIbans(),
     enabled: !!activeProfileId,
   });
 
   const detectSharedMutation = useMutation({
     mutationFn: api.detectSharedIbans,
     onSuccess: (result) => {
-      queryClient.invalidateQueries({
-        queryKey: ['sharedIbans', activeProfileId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ['addressbook', activeProfileId],
-      });
+      void refreshContacts(queryClient, activeProfileId);
 
-      const data = result as { detected?: number; addedToShared?: number };
-      const detectedCount = data.detected || 0;
-      const addedCount = data.addedToShared || 0;
+      const { detected: detectedCount, addedToShared: addedCount } = result;
 
       if (addedCount > 0) {
         toast.success(
@@ -60,33 +69,7 @@ export function useSharedIbans() {
         toast.info(t.addressBook.noSharedIbansFound);
       }
     },
-  });
-
-  const markAsSharedMutation = useMutation({
-    mutationFn: ({
-      iban,
-      providerName,
-    }: {
-      iban: string;
-      providerName?: string;
-    }) => api.markIbanAsShared(iban, providerName),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ['sharedIbans', activeProfileId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ['addressbook', activeProfileId],
-      });
-    },
-  });
-
-  const removeSharedMutation = useMutation({
-    mutationFn: api.removeSharedIban,
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ['sharedIbans', activeProfileId],
-      });
-    },
+    onError: (error: Error) => toast.error(error),
   });
 
   const resolveSharedMutation = useMutation({
@@ -103,20 +86,7 @@ export function useSharedIbans() {
         data.contactId
       ),
     onSuccess: async (result) => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ['addressbook', activeProfileId],
-          refetchType: 'active',
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['sharedIbans', activeProfileId],
-          refetchType: 'active',
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['transactions', activeProfileId],
-          refetchType: 'active',
-        }),
-      ]);
+      await refreshContacts(queryClient, activeProfileId);
 
       const data = result as { data?: { transactionsUpdated?: number } };
       toast.success(
@@ -139,25 +109,7 @@ export function useSharedIbans() {
     mutationFn: ({ contactId, iban }: { contactId: string; iban: string }) =>
       api.addContactIban(contactId, iban),
     onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ['addressbook', activeProfileId],
-          refetchType: 'active',
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['topAccounts', activeProfileId],
-          exact: false,
-          refetchType: 'active',
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['sharedIbans', activeProfileId],
-          refetchType: 'active',
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['transactions', activeProfileId],
-          refetchType: 'active',
-        }),
-      ]);
+      await refreshContacts(queryClient, activeProfileId);
       toast.success(t.addressBook?.assignedToContact);
     },
     onError: (error: Error) =>
@@ -168,8 +120,6 @@ export function useSharedIbans() {
     sharedIbans,
     isLoading,
     detectSharedMutation,
-    markAsSharedMutation,
-    removeSharedMutation,
     resolveSharedMutation,
     addIbanToContactMutation,
   };
