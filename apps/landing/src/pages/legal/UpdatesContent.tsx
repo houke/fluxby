@@ -40,6 +40,34 @@ const UpdatesContent = () => {
 
   const releases = [
     {
+      version: '1.17.1',
+      date: updatesPage?.v1171Date,
+      title: updatesPage?.v1171Title,
+      description: updatesPage?.v1171Description,
+      features: [
+        {
+          icon: Zap,
+          title: updatesPage?.v1171F1Title,
+          description: updatesPage?.v1171F1Desc,
+        },
+        {
+          icon: BarChart3,
+          title: updatesPage?.v1171F2Title,
+          description: updatesPage?.v1171F2Desc,
+        },
+        {
+          icon: Users,
+          title: updatesPage?.v1171F3Title,
+          description: updatesPage?.v1171F3Desc,
+        },
+        {
+          icon: Download,
+          title: updatesPage?.v1171F4Title,
+          description: updatesPage?.v1171F4Desc,
+        },
+      ],
+    },
+    {
       version: '1.17.0',
       date: updatesPage?.v1170Date,
       title: updatesPage?.v1170Title,

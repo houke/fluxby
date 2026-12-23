@@ -1901,6 +1901,22 @@ export const en: LandingTranslationKeys = {
     updatesPage: {
       intro:
         "See what's new in Fluxby. Here you'll find all updates and new features.",
+      v1171Date: 'December 23, 2026',
+      v1171Title: 'Release 1.17.1',
+      v1171Description:
+        'Analytics and transactions open faster, and the amounts beside charts match the bars again.',
+      v1171F1Title: 'Faster with years of transactions',
+      v1171F1Desc:
+        'Analytics and transactions open faster when you have a lot of data. The dashboard shows expenses per month when you choose a period longer than a year.',
+      v1171F2Title: 'Charts that add up',
+      v1171F2Desc:
+        'The amounts beside the charts now line up with the bars and lines, without duplicate amounts.',
+      v1171F3Title: 'Shared IBANs per shop',
+      v1171F3Desc:
+        'Shops that use the same payment service now each have their own price history. Deleted transactions no longer count towards shared IBANs.',
+      v1171F4Title: 'Downloads keep working',
+      v1171F4Desc:
+        'The download buttons on the website keep working while a new version is being built.',
       v1170Date: 'December 22, 2026',
       v1170Title: 'Release 1.17.0',
       v1170Description:

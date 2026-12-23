@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.17.1
+
+**Release Date:** 2026-12-23
+
+### Bug Fixes
+
+- **landing:** keep the download buttons working during a release
+
+### Performance Improvements
+
+- **web:** open Analytics, Transactions and the dashboard faster with years of history
+
 ## v1.17.0
 
 **Release Date:** 2026-12-22
