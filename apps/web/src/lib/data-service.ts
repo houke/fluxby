@@ -13,6 +13,14 @@ import {
 } from './data/household-budgets';
 import { createImportToolsService } from './data/import-tools';
 import {
+  bankNameKey,
+  contactTransactionsCondition,
+  findSharedIbans,
+  linkSharedIbanTransactions,
+  markSharedIban,
+  normalizeIban,
+} from './data/shared-ibans';
+import {
   clearAllProfileData,
   softDeleteProfileData,
 } from './data/profile-lifecycle';
@@ -1197,45 +1205,14 @@ export function createDataService(db: FinancialDatabase) {
         }
         // Filter by address book ID
         if (filters.addressBookId) {
-          // Get contact info to support multi-IBAN contacts
-          const contact = await db.queryOneAsync<{
-            iban: string;
-            original_name: string | null;
-          }>('SELECT iban, original_name FROM address_book WHERE id = ?', [
+          const belongsToContact = await contactTransactionsCondition(
+            db,
+            pid,
             filters.addressBookId,
-          ]);
-
-          if (contact) {
-            // Get all IBANs for this contact
-            const contactIbans = await db.queryAsync<{ iban: string }>(
-              'SELECT iban FROM contact_ibans WHERE contact_id = ?',
-              [filters.addressBookId]
-            );
-
-            const allIbans = [
-              contact.iban,
-              ...contactIbans.map((r) => r.iban),
-            ].filter(Boolean);
-            const ibanPlaceholders = allIbans.map(() => '?').join(',');
-
-            if (contact.original_name) {
-              // Shared IBAN: must match IBAN AND name
-              sql += ` AND (t.address_book_id = ? OR (t.address_book_id IS NULL AND t.opposing_account_iban IN (${ibanPlaceholders}) AND (t.opposing_account_name = ? OR t.merchant_name = ?)))`;
-              params.push(
-                filters.addressBookId,
-                ...allIbans,
-                contact.original_name,
-                contact.original_name
-              );
-            } else {
-              // Regular IBAN: match address_book_id OR IBAN
-              sql += ` AND (t.address_book_id = ? OR (t.address_book_id IS NULL AND t.opposing_account_iban IN (${ibanPlaceholders})))`;
-              params.push(filters.addressBookId, ...allIbans);
-            }
-          } else {
-            sql += ' AND t.address_book_id = ?';
-            params.push(filters.addressBookId);
-          }
+            't'
+          );
+          sql += ` AND ${belongsToContact.sql}`;
+          params.push(...belongsToContact.params);
         }
         // Filter by payment methods (comma-separated)
         if (filters.paymentMethods) {
@@ -1380,45 +1357,14 @@ export function createDataService(db: FinancialDatabase) {
         }
         // Filter by address book ID
         if (filters.addressBookId) {
-          // Get contact info to support multi-IBAN contacts
-          const contact = await db.queryOneAsync<{
-            iban: string;
-            original_name: string | null;
-          }>('SELECT iban, original_name FROM address_book WHERE id = ?', [
+          const belongsToContact = await contactTransactionsCondition(
+            db,
+            pid,
             filters.addressBookId,
-          ]);
-
-          if (contact) {
-            // Get all IBANs for this contact
-            const contactIbans = await db.queryAsync<{ iban: string }>(
-              'SELECT iban FROM contact_ibans WHERE contact_id = ?',
-              [filters.addressBookId]
-            );
-
-            const allIbans = [
-              contact.iban,
-              ...contactIbans.map((r) => r.iban),
-            ].filter(Boolean);
-            const ibanPlaceholders = allIbans.map(() => '?').join(',');
-
-            if (contact.original_name) {
-              // Shared IBAN: must match IBAN AND name
-              sql += ` AND (t.address_book_id = ? OR (t.address_book_id IS NULL AND t.opposing_account_iban IN (${ibanPlaceholders}) AND (t.opposing_account_name = ? OR t.merchant_name = ?)))`;
-              params.push(
-                filters.addressBookId,
-                ...allIbans,
-                contact.original_name,
-                contact.original_name
-              );
-            } else {
-              // Regular IBAN: match address_book_id OR IBAN
-              sql += ` AND (t.address_book_id = ? OR (t.address_book_id IS NULL AND t.opposing_account_iban IN (${ibanPlaceholders})))`;
-              params.push(filters.addressBookId, ...allIbans);
-            }
-          } else {
-            sql += ' AND t.address_book_id = ?';
-            params.push(filters.addressBookId);
-          }
+            't'
+          );
+          sql += ` AND ${belongsToContact.sql}`;
+          params.push(...belongsToContact.params);
         }
         // Filter by payment methods (comma-separated)
         if (filters.paymentMethods) {
@@ -2196,15 +2142,54 @@ export function createDataService(db: FinancialDatabase) {
       name: string;
       description?: string;
       notes?: string;
-    }) {
+      /** The bank's name for this merchant, when the IBAN is shared. */
+      originalName?: string;
+    }): Promise<{
+      success: boolean;
+      merged?: boolean;
+      mergeReason?: 'name' | 'iban';
+      data: {
+        id: string;
+        iban: string;
+        name: string;
+        transactionsUpdated: number;
+      };
+    }> {
       const pid = profileId();
       if (!pid) throw new Error('No active profile');
 
       const id = crypto.randomUUID();
       const now = Date.now();
 
-      const normalizedIban = data.iban.toUpperCase().trim();
+      const normalizedIban = normalizeIban(data.iban);
       const normalizedName = data.name.trim();
+
+      // Several merchants use this IBAN: only take the transactions of this one.
+      if ((await findSharedIbans(db, pid, [normalizedIban])).size > 0) {
+        const { data: resolved } = await this.resolveSharedIban(
+          normalizedIban,
+          normalizedName,
+          [data.originalName?.trim() || normalizedName]
+        );
+        if (!resolved.merged && (data.description || data.notes))
+          await this.updateAddressBookEntry(resolved.id, {
+            description: data.description,
+            notes: data.notes,
+          });
+        return {
+          success: true,
+          ...(resolved.merged && {
+            merged: true,
+            mergeReason: 'name' as const,
+          }),
+          data: {
+            id: resolved.id,
+            iban: normalizedIban,
+            name: normalizedName,
+            transactionsUpdated: resolved.transactionsUpdated,
+          },
+        };
+      }
 
       // 1) Merge by exact same name (trimmed)
       const existingByName = await db.queryAsync<{
@@ -2425,10 +2410,18 @@ export function createDataService(db: FinancialDatabase) {
       const pid = profileId();
       if (!pid) throw new Error('No active profile');
 
-      await db.runAsync(
-        'UPDATE address_book SET is_deleted = 1, updated_at = ? WHERE id = ? AND profile_id = ?',
-        [Date.now(), id, pid]
-      );
+      const now = Date.now();
+      await db.transactionAsync(async (db) => {
+        await db.runAsync(
+          'UPDATE address_book SET is_deleted = 1, updated_at = ? WHERE id = ? AND profile_id = ?',
+          [now, id, pid]
+        );
+        // Make the transactions available again for another contact.
+        await db.runAsync(
+          'UPDATE transactions SET address_book_id = NULL, updated_at = ? WHERE address_book_id = ? AND profile_id = ?',
+          [now, id, pid]
+        );
+      });
     },
 
     /**
@@ -2449,34 +2442,25 @@ export function createDataService(db: FinancialDatabase) {
       const pid = profileId();
       if (!pid) return [];
 
-      // Get the contact's IBANs from contact_ibans table
-      const ibans = await db.queryAsync<{ iban: string }>(
-        `SELECT ci.iban FROM contact_ibans ci
-         JOIN address_book ab ON ab.id = ci.contact_id
-         WHERE ci.contact_id = ? AND ab.profile_id = ? AND ab.is_deleted = 0
-         UNION
-         SELECT iban FROM address_book WHERE id = ? AND profile_id = ? AND is_deleted = 0`,
-        [contactId, pid, contactId, pid]
+      const belongsToContact = await contactTransactionsCondition(
+        db,
+        pid,
+        contactId,
+        't'
       );
-
-      if (ibans.length === 0) return [];
-
-      const ibanList = ibans.map((r) => r.iban);
-      const placeholders = ibanList.map(() => '?').join(', ');
-
       const rows = await db.queryAsync<{
         id: string;
         date: string;
         amount: number;
         description: string;
       }>(
-        `SELECT id, date, amount, description
-         FROM transactions
-         WHERE profile_id = ? AND is_deleted = 0
-           AND (address_book_id = ? OR opposing_account_iban IN (${placeholders}))
-         ORDER BY date DESC, id DESC
+        `SELECT t.id, t.date, t.amount, t.description
+         FROM transactions t
+         WHERE t.profile_id = ? AND t.is_deleted = 0
+           AND ${belongsToContact.sql}
+         ORDER BY t.date DESC, t.id DESC
          LIMIT ? OFFSET ?`,
-        [pid, contactId, ...ibanList, limit, offset]
+        [pid, ...belongsToContact.params, limit, offset]
       );
 
       return rows;
@@ -2487,17 +2471,13 @@ export function createDataService(db: FinancialDatabase) {
      */
     async addContactIban(
       contactId: string,
-      iban: string
+      iban: string,
+      originalName?: string
     ): Promise<{ success: boolean; transactionsUpdated: number }> {
       const pid = profileId();
       if (!pid) throw new Error('No active profile');
 
-      const normalizedIban = iban.toUpperCase().trim();
-
-      const isSharedIban = await db.queryAsync<{ id: string }>(
-        'SELECT id FROM shared_ibans WHERE iban = ? AND is_deleted = 0',
-        [normalizedIban]
-      );
+      const normalizedIban = normalizeIban(iban);
 
       // Check if contact exists and belongs to the profile
       const contact = await db.queryAsync<{
@@ -2512,6 +2492,17 @@ export function createDataService(db: FinancialDatabase) {
         throw new Error('Contact not found');
       }
 
+      // Several merchants use this IBAN: only take the transactions of this one.
+      if ((await findSharedIbans(db, pid, [normalizedIban])).size > 0) {
+        const { data } = await this.resolveSharedIban(
+          normalizedIban,
+          contact[0].name,
+          [originalName?.trim() || contact[0].name],
+          contactId
+        );
+        return { success: true, transactionsUpdated: data.transactionsUpdated };
+      }
+
       // Check if IBAN is already assigned to another contact
       const existingIban = await db.queryAsync<{
         contact_id: string;
@@ -2522,11 +2513,7 @@ export function createDataService(db: FinancialDatabase) {
          WHERE ci.iban = ? AND ab.profile_id = ? AND ab.is_deleted = 0`,
         [normalizedIban, pid]
       );
-      if (
-        isSharedIban.length === 0 &&
-        existingIban.length > 0 &&
-        existingIban[0].contact_id !== contactId
-      ) {
+      if (existingIban.length > 0 && existingIban[0].contact_id !== contactId) {
         throw new Error(
           `IBAN is already assigned to contact "${existingIban[0].name}"`
         );
@@ -2565,104 +2552,183 @@ export function createDataService(db: FinancialDatabase) {
       name: string,
       originalNames: string[],
       contactId?: string
-    ): Promise<{ success: boolean; data: { transactionsUpdated: number } }> {
+    ): Promise<{
+      success: boolean;
+      data: { id: string; merged: boolean; transactionsUpdated: number };
+    }> {
       const pid = profileId();
       if (!pid) throw new Error('No active profile');
 
-      const normalizedIban = iban.toUpperCase().trim();
+      const normalizedIban = normalizeIban(iban);
       const normalizedName = name.trim();
+      if (!normalizedName) throw new Error('Name is required');
       const now = Date.now();
 
-      // If a contact with EXACT same name exists, always merge into it.
-      const existingByName = await db.queryAsync<{ id: string }>(
-        `SELECT id FROM address_book
-         WHERE profile_id = ? AND is_deleted = 0 AND TRIM(name) = TRIM(?)
-         LIMIT 1`,
-        [pid, normalizedName]
-      );
+      return db.transactionAsync(async (db) => {
+        // Use the chosen contact, or the one with exactly the same name.
+        const existing = await db.queryOneAsync<{ id: string; name: string }>(
+          contactId
+            ? 'SELECT id, name FROM address_book WHERE profile_id = ? AND is_deleted = 0 AND id = ?'
+            : 'SELECT id, name FROM address_book WHERE profile_id = ? AND is_deleted = 0 AND TRIM(name) = ? LIMIT 1',
+          [pid, contactId ?? normalizedName]
+        );
+        if (contactId && !existing) throw new Error('Contact not found');
 
-      let addressBookId: string;
-      let isNewContact = false;
+        const addressBookId = existing?.id ?? crypto.randomUUID();
+        if (!existing) {
+          // original_name tells contacts on the same IBAN apart.
+          const originalName = (originalNames[0] || normalizedName).trim();
+          // A deleted or renamed contact may still hold this unique combination.
+          await db.runAsync(
+            'UPDATE address_book SET original_name = NULL, updated_at = ? WHERE iban = ? AND profile_id = ? AND original_name = ?',
+            [now, normalizedIban, pid, originalName]
+          );
+          await db.runAsync(
+            `INSERT INTO address_book (id, iban, name, original_name, profile_id, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [
+              addressBookId,
+              normalizedIban,
+              normalizedName,
+              originalName,
+              pid,
+              now,
+              now,
+            ]
+          );
+        } else if (existing.name !== normalizedName) {
+          await db.runAsync(
+            'UPDATE address_book SET name = ?, updated_at = ? WHERE id = ?',
+            [normalizedName, now, addressBookId]
+          );
+        }
 
-      if (contactId) {
-        addressBookId = contactId;
-        await this.updateAddressBookEntry(contactId, { name: normalizedName });
-      } else if (existingByName.length > 0) {
-        addressBookId = existingByName[0].id;
-      } else {
-        // Create a new contact. For shared IBANs we use original_name to disambiguate.
-        addressBookId = crypto.randomUUID();
-        isNewContact = true;
-        const primaryOriginalName = (originalNames[0] || normalizedName).trim();
         await db.runAsync(
-          `INSERT INTO address_book (id, iban, name, original_name, profile_id, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO contact_ibans (id, contact_id, iban, is_primary, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(contact_id, iban) DO UPDATE SET is_deleted = 0, updated_at = excluded.updated_at`,
           [
+            crypto.randomUUID(),
             addressBookId,
             normalizedIban,
-            normalizedName,
-            primaryOriginalName,
-            pid,
+            existing ? 0 : 1,
             now,
             now,
           ]
         );
-      }
 
-      // Ensure the IBAN is linked to the contact (shared IBANs can be linked to multiple contacts).
-      await db.runAsync(
-        'INSERT OR IGNORE INTO contact_ibans (id, contact_id, iban, is_primary, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-        [
-          crypto.randomUUID(),
-          addressBookId,
-          normalizedIban,
-          isNewContact ? 1 : 0,
-          now,
-          now,
-        ]
-      );
-
-      // Update transactions with the new merchant name + link them to the contact.
-      let transactionsUpdated = 0;
-      if (originalNames.length > 0) {
-        for (const originalName of originalNames) {
-          const normalizedOriginal = originalName.trim();
-          const result = await db.runAsync(
-            `UPDATE transactions
-             SET merchant_name = ?, address_book_id = ?, updated_at = ?
-             WHERE profile_id = ?
-               AND opposing_account_iban = ?
-               AND (
-                 LOWER(opposing_account_name) = LOWER(?) OR
-                 LOWER(merchant_name) = LOWER(?)
-               )
-               AND is_deleted = 0`,
-            [
-              normalizedName,
-              addressBookId,
-              now,
-              pid,
-              normalizedIban,
-              normalizedOriginal,
-              normalizedOriginal,
-            ]
-          );
-          transactionsUpdated += result?.changes || 0;
-        }
-      } else {
-        // Fallback: link by IBAN only if no originalNames were provided.
+        // Only open transactions: the user already decided about the others.
         const result = await db.runAsync(
-          `UPDATE transactions
+          `UPDATE transactions AS t
            SET merchant_name = ?, address_book_id = ?, updated_at = ?
-           WHERE profile_id = ?
-             AND opposing_account_iban = ?
-             AND is_deleted = 0`,
-          [normalizedName, addressBookId, now, pid, normalizedIban]
+           WHERE t.profile_id = ? AND t.is_deleted = 0
+             AND t.opposing_account_iban = ?
+             AND (t.address_book_id IS NULL OR t.address_book_id = '')
+             ${originalNames.length ? `AND ${bankNameKey('t')} IN (SELECT LOWER(TRIM(value)) FROM json_each(?))` : ''}`,
+          [
+            normalizedName,
+            addressBookId,
+            now,
+            pid,
+            normalizedIban,
+            ...(originalNames.length ? [JSON.stringify(originalNames)] : []),
+          ]
         );
-        transactionsUpdated += result?.changes || 0;
-      }
+        return {
+          success: true,
+          data: {
+            id: addressBookId,
+            merged: !!existing,
+            transactionsUpdated: result.changes,
+          },
+        };
+      });
+    },
 
-      return { success: true, data: { transactionsUpdated } };
+    /**
+     * Give IBANs of a contact a name of their own. IBANs that keep the name of
+     * the contact stay with it.
+     */
+    async splitContact(
+      contactId: string,
+      ibans: string[],
+      names: string[]
+    ): Promise<{
+      success: boolean;
+      newContacts: Array<{ id: string; iban: string; name: string }>;
+    }> {
+      const pid = profileId();
+      if (!pid) throw new Error('No active profile');
+      const now = Date.now();
+
+      return db.transactionAsync(async (db) => {
+        const contact = await db.queryOneAsync<{
+          name: string;
+          iban: string;
+          original_name: string | null;
+        }>(
+          'SELECT name, iban, original_name FROM address_book WHERE id = ? AND profile_id = ? AND is_deleted = 0',
+          [contactId, pid]
+        );
+        if (!contact) throw new Error('Contact not found');
+
+        const parts = ibans.map((iban, index) => ({
+          iban,
+          name: names[index]?.trim() || contact.name,
+        }));
+        let staying = parts.filter(
+          ({ name }) => name === contact.name.trim() || name === contact.name
+        );
+        if (staying.length === 0) {
+          // Every IBAN has a new name: the original continues as the first one.
+          const first =
+            parts.find(({ iban }) => iban === contact.iban) ?? parts[0];
+          if (!first) return { success: true, newContacts: [] };
+          staying = parts.filter(({ name }) => name === first.name);
+          await db.runAsync(
+            'UPDATE address_book SET name = ?, updated_at = ? WHERE id = ?',
+            [first.name, now, contactId]
+          );
+        }
+        const moving = parts.filter((part) => !staying.includes(part));
+        if (moving.length === 0) return { success: true, newContacts: [] };
+
+        if (!staying.some(({ iban }) => iban === contact.iban))
+          await db.runAsync(
+            'UPDATE address_book SET iban = ?, original_name = NULL, updated_at = ? WHERE id = ?',
+            [staying[0].iban, now, contactId]
+          );
+
+        const newContacts: Array<{ id: string; iban: string; name: string }> =
+          [];
+        for (const { iban, name } of moving) {
+          const existing = await db.queryOneAsync<{ id: string }>(
+            'SELECT id FROM address_book WHERE profile_id = ? AND is_deleted = 0 AND TRIM(name) = ? AND id != ? LIMIT 1',
+            [pid, name, contactId]
+          );
+          const id = existing?.id ?? crypto.randomUUID();
+          if (!existing)
+            await db.runAsync(
+              'INSERT INTO address_book (id, iban, name, profile_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+              [id, iban, name, pid, now, now]
+            );
+          await db.runAsync(
+            'UPDATE contact_ibans SET is_deleted = 1, updated_at = ? WHERE contact_id = ? AND iban = ?',
+            [now, contactId, iban]
+          );
+          await db.runAsync(
+            `INSERT INTO contact_ibans (id, contact_id, iban, is_primary, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+             ON CONFLICT(contact_id, iban) DO UPDATE SET is_deleted = 0, updated_at = excluded.updated_at`,
+            [crypto.randomUUID(), id, iban, existing ? 0 : 1, now, now]
+          );
+          await db.runAsync(
+            `UPDATE transactions SET address_book_id = ?, merchant_name = ?, updated_at = ?
+             WHERE profile_id = ? AND address_book_id = ? AND opposing_account_iban = ?`,
+            [id, name, now, pid, contactId, iban]
+          );
+          newContacts.push({ id, iban, name });
+        }
+        return { success: true, newContacts };
+      });
     },
 
     // ============= Category Rules =============
@@ -4086,60 +4152,65 @@ export function createDataService(db: FinancialDatabase) {
 
     async mergeContacts(contactIds: string[], targetName?: string) {
       const pid = profileId();
-      if (!pid || contactIds.length < 2) return { merged: 0 };
+      const otherIds = [...new Set(contactIds.slice(1))].filter(
+        (id) => id !== contactIds[0]
+      );
+      if (!pid || otherIds.length === 0) return { merged: 0 };
 
       // Get the first contact as the target
       const targetId = contactIds[0];
-      const target = await db.queryOneAsync<{
-        id: string;
-        name: string;
-        iban: string;
-      }>(
-        'SELECT id, name, iban FROM address_book WHERE id = ? AND profile_id = ?',
+      const target = await db.queryOneAsync<{ name: string }>(
+        'SELECT name FROM address_book WHERE id = ? AND profile_id = ? AND is_deleted = 0',
         [targetId, pid]
       );
-
       if (!target) return { merged: 0 };
 
       const now = Date.now();
-      const name = targetName || target.name;
+      const name = targetName?.trim() || target.name;
 
       return db.transactionAsync(async (db) => {
-        // Update target name if provided
-        if (targetName) {
+        if (name !== target.name)
           await db.runAsync(
             'UPDATE address_book SET name = ?, updated_at = ? WHERE id = ?',
             [name, now, targetId]
           );
-        }
 
-        // Soft delete the other contacts and update their transactions
-        const otherIds = contactIds.slice(1);
+        let merged = 0;
         for (const otherId of otherIds) {
-          // Get the other contact's IBAN
-          const other = await db.queryOneAsync<{ iban: string }>(
-            'SELECT iban FROM address_book WHERE id = ? AND profile_id = ?',
-            [otherId, pid]
+          // Everything that belongs to this contact, and nothing of other
+          // merchants on the same IBAN.
+          const own = await contactTransactionsCondition(db, pid, otherId, 't');
+          const ibans = await db.queryAsync<{ iban: string }>(
+            `SELECT iban FROM address_book
+             WHERE id = ? AND profile_id = ? AND is_deleted = 0
+             UNION
+             SELECT ci.iban FROM contact_ibans ci
+             JOIN address_book ab ON ab.id = ci.contact_id
+             WHERE ab.id = ? AND ab.profile_id = ? AND ab.is_deleted = 0 AND ci.is_deleted = 0`,
+            [otherId, pid, otherId, pid]
           );
+          if (ibans.length === 0) continue;
 
-          if (other) {
-            // Update transactions that reference this contact's IBAN
+          await db.runAsync(
+            `UPDATE transactions AS t
+             SET address_book_id = ?, merchant_name = ?, updated_at = ?
+             WHERE t.profile_id = ? AND ${own.sql}`,
+            [targetId, name, now, pid, ...own.params]
+          );
+          for (const { iban } of ibans)
             await db.runAsync(
-              `UPDATE transactions SET merchant_name = ?, updated_at = ?
-             WHERE opposing_account_iban = ?
-             AND account_id IN (SELECT id FROM accounts WHERE profile_id = ?)`,
-              [name, now, other.iban, pid]
+              `INSERT INTO contact_ibans (id, contact_id, iban, is_primary, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?)
+               ON CONFLICT(contact_id, iban) DO UPDATE SET is_deleted = 0, updated_at = excluded.updated_at`,
+              [crypto.randomUUID(), targetId, iban, now, now]
             );
-          }
-
-          // Soft delete the contact
           await db.runAsync(
             'UPDATE address_book SET is_deleted = 1, updated_at = ? WHERE id = ?',
             [now, otherId]
           );
+          merged++;
         }
 
-        return { merged: otherIds.length };
+        return { merged };
       });
     },
 
@@ -4352,8 +4423,19 @@ export function createDataService(db: FinancialDatabase) {
         amountCondition = 'AND t.amount > 0';
       }
 
+      const sharedList = JSON.stringify([...(await findSharedIbans(db, pid))]);
+      const notShared =
+        't.opposing_account_iban NOT IN (SELECT value FROM json_each(?))';
+
       let dateCondition = '';
-      const queryParams: (string | number)[] = [pid, pid, pid, pid];
+      const queryParams: (string | number)[] = [
+        pid,
+        sharedList,
+        pid,
+        sharedList,
+        pid,
+        pid,
+      ];
       if (startDate && endDate) {
         dateCondition = 'AND t.date >= ? AND t.date <= ?';
         queryParams.push(startDate, endDate);
@@ -4363,7 +4445,7 @@ export function createDataService(db: FinancialDatabase) {
       // Updated query to check both address_book.iban AND contact_ibans for merged contacts
       // This ensures IBANs that are part of multi-IBAN contacts are properly detected
       // Group by both IBAN AND name to show unique contacts (important for shared IBANs)
-      // For shared IBANs (with original_name), we must also match by original_name
+      // A direct link wins; on shared IBANs an unlinked transaction must match by name
       // Only show contacts that are in the address book
       // IMPORTANT: Use COUNT(DISTINCT t.id) to prevent double counting when IBAN matches both
       // address_book.iban and contact_ibans (e.g., primary iban also in junction table)
@@ -4384,22 +4466,25 @@ export function createDataService(db: FinancialDatabase) {
             t.id,
             t.opposing_account_iban,
             t.amount,
-            COALESCE(ab.name, ci_ab.name) as contact_name,
-            COALESCE(ab.original_name, ci_ab.original_name) as original_name,
-            COALESCE(ab.description, ci_ab.description) as description,
-            COALESCE(ab.id, ci_ab.id) as addressbook_id
+            COALESCE(linked.name, ab.name, ci_ab.name) as contact_name,
+            COALESCE(linked.original_name, ab.original_name, ci_ab.original_name) as original_name,
+            COALESCE(linked.description, ab.description, ci_ab.description) as description,
+            COALESCE(linked.id, ab.id, ci_ab.id) as addressbook_id
           FROM transactions t
           JOIN accounts a ON t.account_id = a.id
-          LEFT JOIN address_book ab ON ab.iban = t.opposing_account_iban
+          LEFT JOIN address_book linked ON linked.id = t.address_book_id
+            AND linked.profile_id = t.profile_id AND linked.is_deleted = 0
+          LEFT JOIN address_book ab ON linked.id IS NULL
+            AND ab.iban = t.opposing_account_iban
             AND ab.profile_id = ?
             AND ab.is_deleted = 0
-            AND (ab.original_name IS NULL OR ab.original_name = t.opposing_account_name OR ab.original_name = t.merchant_name)
+            AND (${notShared} OR ${bankNameKey('t')} IN (LOWER(TRIM(ab.name)), LOWER(TRIM(ab.original_name))))
           LEFT JOIN contact_ibans ci ON ci.iban = t.opposing_account_iban
-            AND ab.id IS NULL  -- Only use contact_ibans if no direct match
+            AND linked.id IS NULL AND ab.id IS NULL  -- Only use contact_ibans if no direct match
           LEFT JOIN address_book ci_ab ON ci_ab.id = ci.contact_id
             AND ci_ab.profile_id = ?
             AND ci_ab.is_deleted = 0
-            AND (ci_ab.original_name IS NULL OR ci_ab.original_name = t.opposing_account_name OR ci_ab.original_name = t.merchant_name)
+            AND (${notShared} OR ${bankNameKey('t')} IN (LOWER(TRIM(ci_ab.name)), LOWER(TRIM(ci_ab.original_name))))
           WHERE a.profile_id = ?
             AND t.type != 'transfer'
             AND t.opposing_account_iban IS NOT NULL
@@ -4408,7 +4493,7 @@ export function createDataService(db: FinancialDatabase) {
             AND t.opposing_account_iban NOT IN (
               SELECT iban FROM accounts WHERE profile_id = ? AND is_deleted = 0
             )
-            AND (ab.id IS NOT NULL OR ci_ab.id IS NOT NULL)
+            AND (linked.id IS NOT NULL OR ab.id IS NOT NULL OR ci_ab.id IS NOT NULL)
             ${amountCondition}
             ${dateCondition}
         )
@@ -4432,7 +4517,14 @@ export function createDataService(db: FinancialDatabase) {
 
       // Get total count (group by IBAN + name for unique contacts)
       // Use same CTE approach to ensure consistent counting
-      const countParams: (string | number)[] = [pid, pid, pid, pid];
+      const countParams: (string | number)[] = [
+        pid,
+        sharedList,
+        pid,
+        sharedList,
+        pid,
+        pid,
+      ];
       if (startDate && endDate) {
         countParams.push(startDate, endDate);
       }
@@ -4445,19 +4537,22 @@ export function createDataService(db: FinancialDatabase) {
             SELECT DISTINCT
               t.id,
               t.opposing_account_iban,
-              COALESCE(ab.name, ci_ab.name) as contact_name
+              COALESCE(linked.name, ab.name, ci_ab.name) as contact_name
             FROM transactions t
             JOIN accounts a ON t.account_id = a.id
-            LEFT JOIN address_book ab ON ab.iban = t.opposing_account_iban
+            LEFT JOIN address_book linked ON linked.id = t.address_book_id
+              AND linked.profile_id = t.profile_id AND linked.is_deleted = 0
+            LEFT JOIN address_book ab ON linked.id IS NULL
+              AND ab.iban = t.opposing_account_iban
               AND ab.profile_id = ?
               AND ab.is_deleted = 0
-              AND (ab.original_name IS NULL OR ab.original_name = t.opposing_account_name OR ab.original_name = t.merchant_name)
+              AND (${notShared} OR ${bankNameKey('t')} IN (LOWER(TRIM(ab.name)), LOWER(TRIM(ab.original_name))))
             LEFT JOIN contact_ibans ci ON ci.iban = t.opposing_account_iban
-              AND ab.id IS NULL  -- Only use contact_ibans if no direct match
+              AND linked.id IS NULL AND ab.id IS NULL  -- Only use contact_ibans if no direct match
             LEFT JOIN address_book ci_ab ON ci_ab.id = ci.contact_id
               AND ci_ab.profile_id = ?
               AND ci_ab.is_deleted = 0
-              AND (ci_ab.original_name IS NULL OR ci_ab.original_name = t.opposing_account_name OR ci_ab.original_name = t.merchant_name)
+              AND (${notShared} OR ${bankNameKey('t')} IN (LOWER(TRIM(ci_ab.name)), LOWER(TRIM(ci_ab.original_name))))
             WHERE a.profile_id = ?
               AND t.type != 'transfer'
               AND t.opposing_account_iban IS NOT NULL
@@ -4466,7 +4561,7 @@ export function createDataService(db: FinancialDatabase) {
               AND t.opposing_account_iban NOT IN (
                 SELECT iban FROM accounts WHERE profile_id = ? AND is_deleted = 0
               )
-              AND (ab.id IS NOT NULL OR ci_ab.id IS NOT NULL)
+              AND (linked.id IS NOT NULL OR ab.id IS NOT NULL OR ci_ab.id IS NOT NULL)
               ${amountCondition}
               ${dateCondition}
           )
@@ -4542,9 +4637,9 @@ export function createDataService(db: FinancialDatabase) {
             SELECT iban FROM address_book WHERE profile_id = ? AND is_deleted = 0
           )
           AND t.opposing_account_iban NOT IN (
-            SELECT iban FROM contact_ibans ci
+            SELECT ci.iban FROM contact_ibans ci
             JOIN address_book ab ON ci.contact_id = ab.id
-            WHERE ab.profile_id = ? AND ab.is_deleted = 0
+            WHERE ab.profile_id = ? AND ab.is_deleted = 0 AND ci.is_deleted = 0
           )
           AND t.opposing_account_iban NOT IN (
             SELECT iban FROM shared_ibans WHERE is_deleted = 0
@@ -4579,6 +4674,26 @@ export function createDataService(db: FinancialDatabase) {
       }[];
     },
 
+    /** Look for shared IBANs again and remember the new ones. */
+    async detectSharedIbans(): Promise<{
+      detected: number;
+      addedToShared: number;
+    }> {
+      const shared = await this.getSharedIbansWithMerchants();
+      const now = Date.now();
+      return db.transactionAsync(async (db) => {
+        let addedToShared = 0;
+        for (const { iban, isMarkedShared, merchantCount } of shared)
+          if (
+            !isMarkedShared &&
+            merchantCount > 1 &&
+            (await markSharedIban(db, iban, now))
+          )
+            addedToShared++;
+        return { detected: shared.length, addedToShared };
+      });
+    },
+
     /**
      * Get shared IBANs with their merchants (payment processors that have multiple merchants)
      * This is the full data needed for the Shared IBANs card in the addressbook
@@ -4600,27 +4715,8 @@ export function createDataService(db: FinancialDatabase) {
       const pid = profileId();
       if (!pid) return [];
 
-      // Find IBANs that have multiple different merchant names in transactions
-      // that are not yet resolved (address_book_id IS NULL)
-      const sharedIbans = (await db.queryAsync(
-        `SELECT
-          opposing_account_iban as iban,
-          COUNT(DISTINCT opposing_account_name) as name_count
-        FROM transactions
-        WHERE opposing_account_iban IS NOT NULL
-          AND opposing_account_iban != ''
-          AND opposing_account_iban NOT IN (SELECT iban FROM accounts WHERE profile_id = ?)
-          AND profile_id = ?
-          AND is_deleted = 0
-          AND address_book_id IS NULL
-        GROUP BY opposing_account_iban
-        HAVING name_count > 1
-          OR opposing_account_iban IN (SELECT iban FROM shared_ibans WHERE is_deleted = 0)
-          OR opposing_account_iban IN (SELECT iban FROM contact_ibans WHERE is_deleted = 0)`,
-        [pid, pid]
-      )) as Array<{ iban: string; name_count: number }>;
-
-      if (!sharedIbans.length) return [];
+      const sharedIbans = await findSharedIbans(db, pid);
+      if (sharedIbans.size === 0) return [];
 
       // Get payment provider rules for pattern-based detection
       const providerRules = (await db.queryAsync(
@@ -4688,16 +4784,23 @@ export function createDataService(db: FinancialDatabase) {
           'SELECT iban, provider_name FROM shared_ibans WHERE is_deleted = 0'
         ),
         db.queryAsync<{ iban: string; name: string; count: number }>(
-          `SELECT opposing_account_iban as iban, opposing_account_name as name,
-                  COUNT(*) as count
-           FROM transactions
-           WHERE opposing_account_iban IS NOT NULL
-             AND profile_id = ?
-             AND is_deleted = 0
-             AND address_book_id IS NULL
-           GROUP BY opposing_account_iban, opposing_account_name
-           ORDER BY count DESC`,
-          [pid]
+          // Different capitals are the same merchant; show the most used name.
+          `SELECT iban, name, SUM(count) AS count, MAX(count) FROM (
+             SELECT t.opposing_account_iban AS iban, ${bankNameKey('t')} AS name_key,
+                    TRIM(COALESCE(NULLIF(TRIM(t.opposing_account_name), ''), t.merchant_name)) AS name,
+                    COUNT(*) AS count
+             FROM transactions t
+             WHERE t.opposing_account_iban IN (SELECT value FROM json_each(?))
+               AND t.opposing_account_iban NOT IN (SELECT iban FROM accounts WHERE profile_id = ?)
+               AND t.profile_id = ?
+               AND t.is_deleted = 0
+               AND t.address_book_id IS NULL
+             GROUP BY 1, 2, 3
+           )
+           WHERE name_key IS NOT NULL
+           GROUP BY iban, name_key
+           ORDER BY 3 DESC`,
+          [JSON.stringify([...sharedIbans]), pid, pid]
         ),
       ]);
       const resolvedIbans = new Set(resolvedRows.map(({ iban }) => iban));
@@ -4712,43 +4815,28 @@ export function createDataService(db: FinancialDatabase) {
         else merchantsByIban.set(iban, [{ name, count }]);
       }
 
-      for (const si of sharedIbans) {
-        const markedShared = markedIbans.get(si.iban);
-        const merchants = merchantsByIban.get(si.iban) ?? [];
-
-        // Detect payment processor
-        const merchantNames = merchants.map((m) => m.name);
-        const detectedProviderName = detectProvider(si.iban, merchantNames);
-
-        // This IBAN is considered 'shared' if it has ANY existing resolutions + remaining merchants
-        const isPartiallyResolved = resolvedIbans.has(si.iban);
-
-        // Include if:
-        // 1. Multiple unresolved merchants, OR
-        // 2. Explicitly marked as shared (in shared_ibans table), OR
-        // 3. Has at least 1 unresolved merchant AND is partially resolved
-        const shouldInclude =
-          merchants.length > 1 ||
-          !!markedShared ||
-          (merchants.length >= 1 && isPartiallyResolved);
-
-        if (shouldInclude && merchants.length > 0) {
-          result.push({
-            iban: si.iban,
-            merchantCount: merchants.length,
-            merchants: merchants.map((m) => ({
-              name: m.name,
-              transactionCount: m.count,
-            })),
-            inAddressBook: false,
-            addressBookId: null,
-            isMarkedShared: !!markedShared,
-            isPartiallyResolved,
-            providerName: markedShared?.provider_name || null,
-            isKnownProvider: !!detectedProviderName,
-            knownProviderName: detectedProviderName,
-          });
-        }
+      // Names without a contact on these IBANs still need a decision.
+      for (const [iban, merchants] of merchantsByIban) {
+        const markedShared = markedIbans.get(iban);
+        const detectedProviderName = detectProvider(
+          iban,
+          merchants.map((m) => m.name)
+        );
+        result.push({
+          iban,
+          merchantCount: merchants.length,
+          merchants: merchants.map((m) => ({
+            name: m.name,
+            transactionCount: m.count,
+          })),
+          inAddressBook: false,
+          addressBookId: null,
+          isMarkedShared: !!markedShared,
+          isPartiallyResolved: resolvedIbans.has(iban),
+          providerName: markedShared?.provider_name || null,
+          isKnownProvider: !!detectedProviderName,
+          knownProviderName: detectedProviderName,
+        });
       }
 
       return result;
@@ -5090,8 +5178,6 @@ export function createDataService(db: FinancialDatabase) {
         'SELECT id, iban FROM accounts WHERE profile_id = ? AND is_deleted = 0',
         [pid]
       );
-      const normalizeIban = (value: string | null | undefined): string =>
-        value?.replace(/\s/g, '').toUpperCase() || '';
       const ownAccountIbans = new Set(
         ownAccountsResult.map((a) => normalizeIban(a.iban)).filter(Boolean)
       );
@@ -5852,7 +5938,7 @@ export function createDataService(db: FinancialDatabase) {
     },
 
     // Helper to add IBAN to address book if not already present
-    // Detects shared IBANs (same IBAN with multiple different names) and moves them to shared_ibans
+    // Detects shared IBANs (same IBAN with multiple different names) and marks them
     async _addToAddressBookIfNew(
       iban: string,
       name: string,
@@ -5864,34 +5950,25 @@ export function createDataService(db: FinancialDatabase) {
 
       // Check if IBAN is already marked as a shared IBAN
       const isShared = await db.queryOneAsync<{ id: string }>(
-        'SELECT id FROM shared_ibans WHERE iban = ?',
+        'SELECT id FROM shared_ibans WHERE iban = ? AND is_deleted = 0',
         [normalizedIban]
       );
       if (isShared) return false;
 
-      // Check if IBAN already exists in address_book
-      const existing = await db.queryOneAsync<{ id: string; name: string }>(
-        'SELECT id, name FROM address_book WHERE iban = ? AND profile_id = ? AND is_deleted = 0',
-        [normalizedIban, pid]
-      );
-
-      if (existing) {
-        // Check if the name is different - this indicates a shared IBAN
-        if (existing.name.toLowerCase().trim() !== name.toLowerCase().trim()) {
-          // This IBAN has multiple different names - it's a shared IBAN
-          // Move it to shared_ibans table and remove from address_book
-          await db.runAsync(
-            'INSERT OR IGNORE INTO shared_ibans (id, iban, created_at, updated_at) VALUES (?, ?, ?, ?)',
-            [crypto.randomUUID(), normalizedIban, now, now]
-          );
-          // Delete from address_book so user can resolve via shared IBANs UI
-          await db.runAsync(
-            'UPDATE address_book SET is_deleted = 1, updated_at = ? WHERE iban = ? AND profile_id = ?',
-            [now, normalizedIban, pid]
-          );
-        }
+      // Several names on one IBAN: remember it as shared. An existing contact
+      // stays, and the user decides about the other names.
+      if ((await findSharedIbans(db, pid, [normalizedIban])).size > 0) {
+        await markSharedIban(db, normalizedIban, now);
         return false;
       }
+
+      // Check if IBAN already exists in address_book. Its name may differ from
+      // the bank's, because the user can rename a contact.
+      const existing = await db.queryOneAsync<{ id: string }>(
+        'SELECT id FROM address_book WHERE iban = ? AND profile_id = ? AND is_deleted = 0',
+        [normalizedIban, pid]
+      );
+      if (existing) return false;
 
       // Check if IBAN already exists in contact_ibans
       const existingLink = await db.queryOneAsync<{ contact_id: string }>(
@@ -5901,23 +5978,6 @@ export function createDataService(db: FinancialDatabase) {
         [normalizedIban, pid]
       );
       if (existingLink) return false;
-
-      // Check if this IBAN already has multiple names in transactions for this profile
-      const nameCount = await db.queryOneAsync<{ name_count: number }>(
-        `SELECT COUNT(DISTINCT opposing_account_name) as name_count
-         FROM transactions
-         WHERE opposing_account_iban = ? AND profile_id = ? AND is_deleted = 0`,
-        [normalizedIban, pid]
-      );
-
-      if (nameCount && nameCount.name_count > 1) {
-        // This IBAN has multiple merchants - add to shared_ibans instead
-        await db.runAsync(
-          'INSERT OR IGNORE INTO shared_ibans (id, iban, created_at, updated_at) VALUES (?, ?, ?, ?)',
-          [crypto.randomUUID(), normalizedIban, now, now]
-        );
-        return false;
-      }
 
       // Check if a contact with this name already exists
       const existingByName = await db.queryOneAsync<{
@@ -7980,6 +8040,9 @@ export function createDataService(db: FinancialDatabase) {
     ): Promise<void> {
       if (txIds.length === 0) return;
 
+      const sharedIbans = await findSharedIbans(db, pid);
+      const sharedList = JSON.stringify([...sharedIbans]);
+
       // Process in chunks to avoid SQLite parameter limits (32766) and timeouts
       const CHUNK_SIZE = 500;
       for (let i = 0; i < txIds.length; i += CHUNK_SIZE) {
@@ -7989,6 +8052,8 @@ export function createDataService(db: FinancialDatabase) {
         // Commit both link paths together. EXISTS skips unmatched transactions,
         // including shared IBANs, rather than rewriting them with a null link.
         await db.transactionAsync(async (db) => {
+          await linkSharedIbanTransactions(db, pid, chunk, sharedIbans, now);
+
           // Link via direct address_book IBAN match
           await db.runAsync(
             `UPDATE transactions
@@ -8003,12 +8068,13 @@ export function createDataService(db: FinancialDatabase) {
              AND profile_id = ?
              AND address_book_id IS NULL
              AND opposing_account_iban IS NOT NULL
+             AND opposing_account_iban NOT IN (SELECT value FROM json_each(?))
              AND EXISTS (
                SELECT 1 FROM address_book ab
                WHERE ab.iban = transactions.opposing_account_iban
                AND ab.profile_id = ? AND ab.is_deleted = 0
              )`,
-            [pid, now, ...chunk, pid, pid]
+            [pid, now, ...chunk, pid, sharedList, pid]
           );
 
           // Link via contact_ibans junction table
@@ -8027,13 +8093,14 @@ export function createDataService(db: FinancialDatabase) {
              AND profile_id = ?
              AND address_book_id IS NULL
              AND opposing_account_iban IS NOT NULL
+             AND opposing_account_iban NOT IN (SELECT value FROM json_each(?))
              AND EXISTS (
                SELECT 1 FROM contact_ibans ci
                JOIN address_book ab ON ab.id = ci.contact_id
                WHERE ci.iban = transactions.opposing_account_iban
                AND ab.profile_id = ? AND ab.is_deleted = 0 AND ci.is_deleted = 0
              )`,
-            [pid, now, ...chunk, pid, pid]
+            [pid, now, ...chunk, pid, sharedList, pid]
           );
         });
 
@@ -9323,6 +9390,17 @@ export function createDataService(db: FinancialDatabase) {
             values
           );
         }
+
+        // Show the transactions with their contacts, as an import would.
+        const demoTransactions = await db.queryAsync<{ id: string }>(
+          'SELECT id FROM transactions WHERE profile_id = ? AND address_book_id IS NULL',
+          [targetProfileId]
+        );
+        await createDataService(db)._linkTransactionsToAddressBook(
+          demoTransactions.map(({ id }) => id),
+          targetProfileId,
+          now
+        );
 
         // 6. Seed payment provider rules (bulk insert)
         if (DEFAULT_PAYMENT_PROVIDER_RULES.length > 0) {

@@ -41,6 +41,7 @@ import { migration020 } from './020_household_planning.js';
 import { migration021 } from './021_household_budgets.js';
 import { migration022 } from './022_manual_bill_amounts.js';
 import { migration023 } from './023_repair_performance_indexes.js';
+import { migration024 } from './024_repair_contact_links.js';
 
 export const migrations: Migration[] = [
   migration001,
@@ -66,10 +67,11 @@ export const migrations: Migration[] = [
   migration021,
   migration022,
   migration023,
+  migration024,
 ];
 
 /**
  * The highest migration version this code knows about.
  * Used to detect stale code (when database has higher version than code knows).
  */
-export const LATEST_MIGRATION_VERSION = 23;
+export const LATEST_MIGRATION_VERSION = 24;

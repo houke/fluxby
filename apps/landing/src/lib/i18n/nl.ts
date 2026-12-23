@@ -2813,7 +2813,7 @@ Object.assign(nl, {
       featuresTitle: 'Belangrijkste functies',
       autoExtractionTitle: 'Voorgestelde contacten',
       autoExtractionText:
-        'Na een import kunnen tegenpartijen met een nieuwe IBAN bij Voorgestelde contacten verschijnen. Beoordeel en voeg elk contact zelf toe; een import voegt contacten niet automatisch toe.',
+        'Na een import komt een nieuwe tegenpartij met één IBAN en één naam in je adresboek. Heeft een IBAN meerdere namen, dan voegt Fluxby niets toe en kies jij zelf bij Gedeelde IBANs.',
       jevMatchesTitle: 'Matches met Jev beoordelen',
       jevMatchesText:
         'Als je je TypeSafe-sleutel hebt ingesteld, kan Jev voorstellen dat een onbekende IBAN bij een bestaand contact hoort. Bevestig of sla elke suggestie over; contacten worden niet automatisch samengevoegd.',
@@ -2822,7 +2822,7 @@ Object.assign(nl, {
         'Banken voegen soms technische tekst toe aan transactienamen, zoals “via Mollie”. Maak regels om die tekst automatisch te verwijderen.',
       sharedIbansTitle: 'Gedeelde IBAN’s',
       sharedIbansText:
-        'Betaalproviders gebruiken soms één IBAN voor meerdere winkels. Bepaal of die namen bij dezelfde winkel horen of apart moeten blijven.',
+        'Betaalproviders gebruiken soms één IBAN voor meerdere winkels. Bij Gedeelde IBANs geef je elke naam een eigen contact of koppel je de naam aan een bestaand contact. Alleen namen die op elkaar lijken, worden samen aangeboden. Fluxby onthoudt je keuze: bij een volgende import komt dezelfde naam bij hetzelfde contact en wachten nieuwe namen op jou.',
       managingTitle: 'Contacten beheren',
       managingText:
         'Je kunt contacten toevoegen, bewerken en opschoonregels instellen:',

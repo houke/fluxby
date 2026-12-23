@@ -108,15 +108,11 @@ import { TransactionReview } from '@/components/transaction-review/TransactionRe
 import type { TransactionView } from '@/lib/transaction-view';
 import { Currency } from '@/components/ui/currency';
 import { api } from '@/lib/api';
-import {
-  formatDate,
-  cn,
-  findSimilarNameGroups,
-  formatCurrency,
-} from '@/lib/utils';
+import { formatDate, cn, formatCurrency } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import { useAddressBook } from '@/hooks/useAddressBook';
 import { useSharedIbans } from '@/hooks/useSharedIbans';
+import { groupMerchants, type MerchantGroup } from '@/lib/shared-iban-groups';
 
 // Filters on this page are intentionally local to the Transactions view.
 // This prevents Dashboard/Analytics filters (global) from affecting Transactions and vice versa.
@@ -270,14 +266,7 @@ export default function Transactions() {
     merchants: Array<{ name: string; transactionCount: number }>;
   } | null>(null);
   // Group-based state for merge/split functionality (matching AddressBook modal)
-  const [sharedIbanGroups, setSharedIbanGroups] = useState<
-    Array<{
-      id: number;
-      entries: Array<{ name: string; transactionCount: number }>;
-      editedName: string;
-      isSplit: boolean;
-    }>
-  >([]);
+  const [sharedIbanGroups, setSharedIbanGroups] = useState<MerchantGroup[]>([]);
   // Split input values for controlled inputs
   const [splitInputValues, setSplitInputValues] = useState<
     Record<string, string>
@@ -1238,63 +1227,27 @@ export default function Transactions() {
 
       if (entriesWithIban.length === 0) return null;
 
-      // Check if any entries have originalName (meaning they're for shared IBANs)
-      const hasSharedIbanEntries = entriesWithIban.some(
-        (e) => e.originalName || e.originalNames?.length
-      );
-
-      // If there are shared IBAN entries, use IBAN + name matching
-      if (hasSharedIbanEntries) {
-        const txName = tx.opposingAccountName || tx.merchantName;
-        if (txName) {
-          const lowerTxName = txName.toLowerCase().trim();
-          const byName = entriesWithIban.find((entry) => {
-            // Match against original name (exact match preferred)
-            if (entry.originalName) {
-              const lowerOrig = entry.originalName.toLowerCase().trim();
-              if (lowerTxName === lowerOrig) return true;
-              // Also try partial matching
-              if (
-                lowerTxName.includes(lowerOrig) ||
-                lowerOrig.includes(lowerTxName)
-              ) {
-                return true;
-              }
-            }
-
-            // Match against display name (bidirectional)
-            if (
-              lowerTxName.includes(entry.name.toLowerCase()) ||
-              entry.name.toLowerCase().includes(lowerTxName)
-            ) {
-              return true;
-            }
-
-            // Also match against originalNames array (legacy support)
-            if (entry.originalNames) {
-              for (const origName of entry.originalNames) {
-                const lowerOrig = origName.toLowerCase();
-                if (
-                  lowerTxName.includes(lowerOrig) ||
-                  lowerOrig.includes(lowerTxName)
-                ) {
-                  return true;
-                }
-              }
-            }
-
-            return false;
-          });
-
-          if (byName) return byName;
-        }
-        return null;
+      // On a shared IBAN only the same name counts: a similar name can be
+      // another merchant.
+      if (entriesWithIban.length > 1 || sharedIbansLookup.has(txIban)) {
+        const names = [tx.opposingAccountName, tx.merchantName].map((name) =>
+          name?.toLowerCase().trim()
+        );
+        return (
+          entriesWithIban.find((entry) =>
+            [
+              entry.name,
+              entry.originalName,
+              ...(entry.originalNames ?? []),
+            ].some((name) => name && names.includes(name.toLowerCase().trim()))
+          ) ?? null
+        );
       }
 
       // For non-shared IBANs, just return the first match
       return entriesWithIban[0];
     },
-    [addressBook, addressBookLookup]
+    [addressBook, addressBookLookup, sharedIbansLookup]
   );
 
   // Check if IBAN is a shared IBAN (payment processor) - O(1) lookup
@@ -1321,63 +1274,7 @@ export default function Transactions() {
         merchants: sharedData.merchants,
       });
 
-      // Group similar names together (same as AddressBook modal)
-      const merchantNames = sharedData.merchants.map((m) => m.name);
-      const similarGroups = findSimilarNameGroups(merchantNames);
-
-      // Create groups: similar items grouped, others as single-entry groups
-      const processedIndices = new Set<number>();
-      const groups: typeof sharedIbanGroups = [];
-      let groupId = 0;
-
-      // First, create groups from similar names
-      for (const similarGroup of similarGroups) {
-        const entries = similarGroup.map((idx) => {
-          processedIndices.add(idx);
-          return {
-            name: sharedData.merchants[idx].name,
-            transactionCount: sharedData.merchants[idx].transactionCount,
-          };
-        });
-
-        // Use the first name as default edited name
-        const defaultName = entries[0].name;
-        groups.push({
-          id: groupId++,
-          entries,
-          editedName: defaultName,
-          isSplit: false,
-        });
-      }
-
-      // Add remaining items: if multiple remain, group them together
-      // This ensures shared IBAN merchants are shown as a single group
-      const ungroupedEntries = sharedData.merchants
-        .filter((_, idx) => !processedIndices.has(idx))
-        .map((merchant) => ({
-          name: merchant.name,
-          transactionCount: merchant.transactionCount,
-        }));
-
-      if (ungroupedEntries.length > 1) {
-        // Multiple ungrouped items: present as one group (can be split)
-        groups.push({
-          id: groupId++,
-          entries: ungroupedEntries,
-          editedName: ungroupedEntries[0].name,
-          isSplit: false,
-        });
-      } else if (ungroupedEntries.length === 1) {
-        // Single ungrouped item: add as individual group
-        groups.push({
-          id: groupId++,
-          entries: ungroupedEntries,
-          editedName: ungroupedEntries[0].name,
-          isSplit: false,
-        });
-      }
-
-      setSharedIbanGroups(groups);
+      setSharedIbanGroups(groupMerchants(sharedData.merchants));
       setSharedIbanModalOpen(true);
     } else {
       // For non-shared IBANs, show the create contact modal so user can confirm/edit the name
@@ -1404,6 +1301,10 @@ export default function Transactions() {
     // Find related transactions (same counterparty/merchant or same IBAN)
     const txName = tx.merchantName || tx.opposingAccountName || '';
     const txIban = tx.opposingAccountIban;
+    const isSharedIban =
+      !!txIban &&
+      (sharedIbansLookup.has(txIban) ||
+        (addressBookLookup.byIban.get(txIban)?.length ?? 0) > 1);
     const related = (transactions || []).filter((t) => {
       if (t.id === tx.id) return false; // Exclude current transaction
       if (t.categoryId === categoryId) return false; // Already has this category
@@ -1412,8 +1313,11 @@ export default function Transactions() {
       if (txName && tName && txName.toLowerCase() === tName.toLowerCase()) {
         return true;
       }
-      // Match by IBAN
-      if (txIban && t.opposingAccountIban === txIban) return true;
+      // Match by IBAN, unless other merchants use it too
+      if (txIban && t.opposingAccountIban === txIban) {
+        if (!isSharedIban) return true;
+        return !!tx.addressBookId && t.addressBookId === tx.addressBookId;
+      }
       return false;
     });
     setRelatedTransactions(related);
@@ -1744,7 +1648,11 @@ export default function Transactions() {
     // If the IBAN is different, first add it to the contact
     if (txIban && !ibanAlreadyInContact) {
       try {
-        await api.addContactIban(contact.id, txIban);
+        await api.addContactIban(
+          contact.id,
+          txIban,
+          tx.opposingAccountName ?? tx.merchantName ?? undefined
+        );
         queryClient.invalidateQueries({
           queryKey: ['addressbook', activeProfileId],
         });
@@ -3215,6 +3123,10 @@ export default function Transactions() {
                     addToAddressBookMutation.mutate({
                       iban: createContactTransaction.opposingAccountIban,
                       name: createContactName.trim(),
+                      originalName:
+                        createContactTransaction.opposingAccountName ??
+                        createContactTransaction.merchantName ??
+                        undefined,
                     });
                     setCreateContactModalOpen(false);
                     setCreateContactTransaction(null);
@@ -3267,7 +3179,6 @@ export default function Transactions() {
                     (sum, e) => sum + e.transactionCount,
                     0
                   );
-                  const isMultiEntry = group.entries.length > 1;
                   const isSplit = group.isSplit;
 
                   // If split, show each entry separately
@@ -3287,8 +3198,8 @@ export default function Transactions() {
                                 <span className='text-xs text-muted-foreground'>
                                   ({entry.transactionCount}{' '}
                                   {entry.transactionCount === 1
-                                    ? 'transactie'
-                                    : 'transacties'}
+                                    ? t.transactions.transaction
+                                    : t.transactions.transactionsPlural}
                                   )
                                 </span>
                               </div>
@@ -3370,8 +3281,6 @@ export default function Transactions() {
                                       {(() => {
                                         const searchLower =
                                           assignSearchTerm.toLowerCase();
-                                        const currentIban =
-                                          selectedSharedIban?.iban;
                                         const filtered = addressBook
                                           ?.filter((c) => {
                                             const matches =
@@ -3386,13 +3295,7 @@ export default function Transactions() {
                                                   .toLowerCase()
                                                   .includes(searchLower)
                                               );
-                                            // Exclude contacts that already have this IBAN
-                                            const hasIban =
-                                              c.iban === currentIban ||
-                                              c.ibans?.includes(
-                                                currentIban || ''
-                                              );
-                                            return matches && !hasIban;
+                                            return matches;
                                           })
                                           .sort((a, b) =>
                                             a.name.localeCompare(b.name)
@@ -3490,6 +3393,7 @@ export default function Transactions() {
                                 <TooltipTrigger asChild>
                                   <Button
                                     size='sm'
+                                    aria-label={t.addressBook.addToAddressBook}
                                     className='h-8 w-8 rounded-md bg-purple-600 p-0 hover:bg-purple-700'
                                     onClick={() => {
                                       if (!selectedSharedIban) return;
@@ -3555,195 +3459,115 @@ export default function Transactions() {
                     );
                   }
 
-                  // Multi-entry group (not split) - show grouped with merge option
-                  if (isMultiEntry) {
-                    return (
-                      <div
-                        key={group.id}
-                        className='rounded-lg border-2 border-dashed border-purple-300 bg-purple-50/50 p-3 dark:border-purple-700 dark:bg-purple-950/20'
-                      >
-                        <div className='mb-3 flex items-center justify-between gap-2'>
-                          <div className='flex items-center gap-2'>
-                            <Users className='h-4 w-4 text-purple-600' />
-                            <span className='text-sm font-medium text-purple-700 dark:text-purple-300'>
-                              {t.addressBook.possibleDuplicates
-                                .replace(
-                                  '{count}',
-                                  String(group.entries.length)
-                                )
-                                .replace(
-                                  '{transactions}',
-                                  String(totalTransactions)
-                                )}
-                            </span>
-                          </div>
-                          <Button
-                            variant='ghost'
-                            size='sm'
-                            className='text-muted-foreground hover:bg-purple-600 hover:text-white'
-                            onClick={() => {
-                              setSharedIbanGroups((prev) =>
-                                prev.map((g) =>
-                                  g.id === group.id
-                                    ? { ...g, isSplit: true }
-                                    : g
-                                )
-                              );
-                            }}
-                          >
-                            <Scissors className='mr-1 h-4 w-4' />
-                            {t.addressBook.split}
-                          </Button>
-                        </div>
-
-                        {/* Show entry names as tags */}
-                        <div className='mb-3 flex flex-wrap gap-1.5'>
-                          {group.entries.map((entry, idx) => (
-                            <span
-                              key={idx}
-                              className='rounded border bg-white px-2 py-1 text-xs dark:bg-card'
-                            >
-                              {entry.name}{' '}
-                              <span className='text-muted-foreground'>
-                                ({entry.transactionCount})
-                              </span>
-                            </span>
-                          ))}
-                        </div>
-
-                        {/* Single input for merged name */}
-                        <div className='flex items-center gap-2'>
-                          <Input
-                            value={group.editedName}
-                            onChange={(e) => {
-                              setSharedIbanGroups((prev) =>
-                                prev.map((g) =>
-                                  g.id === group.id
-                                    ? { ...g, editedName: e.target.value }
-                                    : g
-                                )
-                              );
-                            }}
-                            className='h-9 flex-1'
-                            placeholder={t.transactions.nameForAddressBook}
-                          />
-                          <Button
-                            className='bg-purple-600 hover:bg-purple-700'
-                            onClick={() => {
-                              if (
-                                !selectedSharedIban ||
-                                !group.editedName.trim()
-                              )
-                                return;
-
-                              // Get all original names from this group
-                              const originalNames = group.entries.map(
-                                (e) => e.name
-                              );
-
-                              resolveSharedMutation.mutate(
-                                {
-                                  iban: selectedSharedIban.iban,
-                                  name: group.editedName.trim(),
-                                  originalNames,
-                                },
-                                {
-                                  onSuccess: () => {
-                                    // Remove this group
-                                    setSharedIbanGroups((prev) =>
-                                      prev.filter((g) => g.id !== group.id)
-                                    );
-                                  },
-                                }
-                              );
-                            }}
-                            disabled={
-                              !group.editedName.trim() ||
-                              resolveSharedMutation.isPending
-                            }
-                          >
-                            <Merge className='mr-1 h-4 w-4' />
-                            {t.addressBook.merge}
-                          </Button>
-                        </div>
-
-                        <p className='mt-2 text-xs text-muted-foreground'>
-                          {t.addressBook.allVariantsMerged.replace(
-                            '{count}',
-                            String(group.entries.length)
-                          )}
-                        </p>
-                      </div>
-                    );
-                  }
-
-                  // Single entry (no grouping needed)
+                  // Names that look alike - show grouped with merge option
                   return (
                     <div
                       key={group.id}
-                      className='flex items-center gap-3 rounded-lg border bg-card p-3'
+                      className='rounded-lg border-2 border-dashed border-purple-300 bg-purple-50/50 p-3 dark:border-purple-700 dark:bg-purple-950/20'
                     >
-                      <div className='min-w-0 flex-1'>
-                        <div className='flex flex-wrap items-center gap-2'>
-                          <span className='font-medium'>
-                            {group.entries[0].name}
-                          </span>
-                          <span className='text-xs text-muted-foreground'>
-                            ({group.entries[0].transactionCount}{' '}
-                            {group.entries[0].transactionCount === 1
-                              ? t.transactions.transaction
-                              : t.transactions.transactionsPlural}
-                            )
+                      <div className='mb-3 flex items-center justify-between gap-2'>
+                        <div className='flex items-center gap-2'>
+                          <Users className='h-4 w-4 text-purple-600' />
+                          <span className='text-sm font-medium text-purple-700 dark:text-purple-300'>
+                            {t.addressBook.possibleDuplicates
+                              .replace('{count}', String(group.entries.length))
+                              .replace(
+                                '{transactions}',
+                                String(totalTransactions)
+                              )}
                           </span>
                         </div>
-                        <div className='mt-2'>
-                          <Input
-                            value={group.editedName}
-                            onChange={(e) => {
-                              setSharedIbanGroups((prev) =>
-                                prev.map((g) =>
-                                  g.id === group.id
-                                    ? { ...g, editedName: e.target.value }
-                                    : g
-                                )
-                              );
-                            }}
-                            className='h-8 text-sm'
-                            placeholder={t.transactions.nameForAddressBook}
-                          />
-                        </div>
+                        <Button
+                          variant='ghost'
+                          size='sm'
+                          className='text-muted-foreground hover:bg-purple-600 hover:text-white'
+                          onClick={() => {
+                            setSharedIbanGroups((prev) =>
+                              prev.map((g) =>
+                                g.id === group.id ? { ...g, isSplit: true } : g
+                              )
+                            );
+                          }}
+                        >
+                          <Scissors className='mr-1 h-4 w-4' />
+                          {t.addressBook.split}
+                        </Button>
                       </div>
-                      <Button
-                        size='sm'
-                        className='bg-purple-600 hover:bg-purple-700'
-                        onClick={() => {
-                          if (!selectedSharedIban || !group.editedName.trim())
-                            return;
 
-                          resolveSharedMutation.mutate(
-                            {
-                              iban: selectedSharedIban.iban,
-                              name: group.editedName.trim(),
-                              originalNames: [group.entries[0].name],
-                            },
-                            {
-                              onSuccess: () => {
-                                // Remove this group
-                                setSharedIbanGroups((prev) =>
-                                  prev.filter((g) => g.id !== group.id)
-                                );
+                      {/* Show entry names as tags */}
+                      <div className='mb-3 flex flex-wrap gap-1.5'>
+                        {group.entries.map((entry, idx) => (
+                          <span
+                            key={idx}
+                            className='rounded border bg-white px-2 py-1 text-xs dark:bg-card'
+                          >
+                            {entry.name}{' '}
+                            <span className='text-muted-foreground'>
+                              ({entry.transactionCount})
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+
+                      {/* Single input for merged name */}
+                      <div className='flex items-center gap-2'>
+                        <Input
+                          value={group.editedName}
+                          onChange={(e) => {
+                            setSharedIbanGroups((prev) =>
+                              prev.map((g) =>
+                                g.id === group.id
+                                  ? { ...g, editedName: e.target.value }
+                                  : g
+                              )
+                            );
+                          }}
+                          className='h-9 flex-1'
+                          placeholder={t.transactions.nameForAddressBook}
+                        />
+                        <Button
+                          className='bg-purple-600 hover:bg-purple-700'
+                          onClick={() => {
+                            if (!selectedSharedIban || !group.editedName.trim())
+                              return;
+
+                            // Get all original names from this group
+                            const originalNames = group.entries.map(
+                              (e) => e.name
+                            );
+
+                            resolveSharedMutation.mutate(
+                              {
+                                iban: selectedSharedIban.iban,
+                                name: group.editedName.trim(),
+                                originalNames,
                               },
-                            }
-                          );
-                        }}
-                        disabled={
-                          !group.editedName.trim() ||
-                          resolveSharedMutation.isPending
-                        }
-                      >
-                        <Plus className='mr-1 h-4 w-4' />
-                        {t.transactions.addButton}
-                      </Button>
+                              {
+                                onSuccess: () => {
+                                  // Remove this group
+                                  setSharedIbanGroups((prev) =>
+                                    prev.filter((g) => g.id !== group.id)
+                                  );
+                                },
+                              }
+                            );
+                          }}
+                          disabled={
+                            !group.editedName.trim() ||
+                            resolveSharedMutation.isPending
+                          }
+                        >
+                          <Merge className='mr-1 h-4 w-4' />
+                          {t.addressBook.merge}
+                        </Button>
+                      </div>
+
+                      <p className='mt-2 text-xs text-muted-foreground'>
+                        {t.addressBook.allVariantsMerged.replace(
+                          '{count}',
+                          String(group.entries.length)
+                        )}
+                      </p>
                     </div>
                   );
                 })

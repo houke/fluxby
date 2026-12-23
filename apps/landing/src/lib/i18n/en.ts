@@ -1448,7 +1448,7 @@ export const en: LandingTranslationKeys = {
       featuresTitle: 'Key features',
       autoExtractionTitle: 'Suggested contacts',
       autoExtractionText:
-        'After an import, counterparties with new IBANs can appear as Suggested Contacts. Review and add each contact yourself; imports do not add contacts automatically.',
+        'After an import, a new counterparty with one IBAN and one name is added to your address book. If an IBAN has several names, Fluxby adds nothing and lets you decide under Shared IBANs.',
       jevMatchesTitle: 'Review matches with Jev',
       jevMatchesText:
         'If you have configured your TypeSafe key, Jev can suggest that an unknown IBAN belongs to an existing contact. Confirm or skip each suggestion; contacts are not merged automatically.',
@@ -1457,7 +1457,7 @@ export const en: LandingTranslationKeys = {
         'Many banks add technical information to transaction names (like "via Mollie" or "via Buckaroo"). The address book helps you create automatic rules that remove this information for cleaner names.',
       sharedIbansTitle: 'Shared IBANs',
       sharedIbansText:
-        'Some payment providers use shared IBANs for multiple merchants. The address book helps you decide whether to merge these as the same merchant or keep them separate as different businesses.',
+        'Some payment providers use one IBAN for several merchants. Under Shared IBANs you give each name its own contact, or link it to an existing one. Only names that look alike are offered together. Fluxby remembers your choice: later imports link the same name to the same contact, and new names wait for you.',
       managingTitle: 'Managing contacts',
       managingText:
         'You can manually add contacts, edit existing contacts, or configure name cleanup rules:',

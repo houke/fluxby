@@ -63,6 +63,7 @@ import { api } from '@/lib/api';
 import { formatDate } from '@/lib/utils';
 import { Currency } from '@/components/ui/currency';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { refreshContacts } from '@/hooks/useSharedIbans';
 import { useProfile } from '@/contexts/ProfileContext';
 import { useToast } from '@/contexts/ToastContext';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
@@ -888,9 +889,8 @@ export default function Import() {
       queryClient.invalidateQueries({
         queryKey: ['dashboard', activeProfileId],
       });
-      queryClient.invalidateQueries({
-        queryKey: ['transactions', activeProfileId],
-      });
+      // New contacts and new names on shared IBANs
+      void refreshContacts(queryClient, activeProfileId);
       queryClient.invalidateQueries({
         queryKey: ['accounts', activeProfileId],
       });
@@ -957,9 +957,8 @@ export default function Import() {
       queryClient.invalidateQueries({
         queryKey: ['dashboard', activeProfileId],
       });
-      queryClient.invalidateQueries({
-        queryKey: ['transactions', activeProfileId],
-      });
+      // New contacts and new names on shared IBANs
+      void refreshContacts(queryClient, activeProfileId);
       queryClient.invalidateQueries({
         queryKey: ['accounts', activeProfileId],
       });

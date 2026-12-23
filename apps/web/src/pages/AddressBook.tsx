@@ -20,12 +20,13 @@ import {
 } from '@/hooks/useProfileDetailSelection';
 import { HISTORY_ROWS_PER_PAGE } from '@/components/ui/PaginatedHistoryList';
 import { useFilters } from '@/contexts/FilterContext';
-import { cn, findSimilarNameGroups } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import {
   useAddressBook,
   AddressBookEntryWithStats,
 } from '@/hooks/useAddressBook';
-import { useSharedIbans } from '@/hooks/useSharedIbans';
+import { refreshContacts, useSharedIbans } from '@/hooks/useSharedIbans';
+import { groupMerchants } from '@/lib/shared-iban-groups';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
@@ -298,14 +299,23 @@ export default function AddressBook() {
     ]
   );
 
+  // An IBAN is shared when several contacts use it, or names are still open.
+  const sharedIbanSet = useMemo(() => {
+    const seen = new Set<string>();
+    const shared = new Set(sharedIbans.map(({ iban }) => iban));
+    for (const contact of addressBook ?? [])
+      for (const iban of new Set([contact.iban, ...(contact.ibans ?? [])]))
+        if (iban && seen.has(iban)) shared.add(iban);
+        else if (iban) seen.add(iban);
+    return shared;
+  }, [addressBook, sharedIbans]);
+
   const hasSharedIban = useCallback(
-    (contact: AddressBookEntry | AddressBookEntryWithStats) => {
-      return (
-        (contact.iban && sharedIbans?.some((s) => s.iban === contact.iban)) ||
-        false
-      );
-    },
-    [sharedIbans]
+    (contact: AddressBookEntry | AddressBookEntryWithStats) =>
+      [contact.iban, ...(contact.ibans ?? [])].some((iban) =>
+        sharedIbanSet.has(iban)
+      ),
+    [sharedIbanSet]
   );
 
   const filteredContacts = useMemo(() => {
@@ -499,48 +509,7 @@ export default function AddressBook() {
         onEditShared={useCallback(
           (shared: SharedIban) => {
             setSelectedSharedIban(shared);
-            const names = shared.merchants.map((m) => m.name);
-            const similarGroups = findSimilarNameGroups(
-              names,
-              0.6,
-              cleanupRules
-            );
-            const assignedIndices = new Set<number>();
-            const groups: AddressBookModalGroup[] = [];
-            for (const similarGroup of similarGroups) {
-              const entries = similarGroup.map((idx) => {
-                assignedIndices.add(idx);
-                const m = shared.merchants[idx];
-                return { name: m.name, transactionCount: m.transactionCount };
-              });
-              const mostCommon = entries.reduce((a, b) =>
-                a.transactionCount > b.transactionCount ? a : b
-              );
-              groups.push({
-                id: crypto.randomUUID(),
-                entries,
-                editedName: mostCommon.name,
-                isSplit: false,
-              });
-            }
-            const ungroupedEntries = shared.merchants
-              .filter((_, idx) => !assignedIndices.has(idx))
-              .map((m) => ({
-                name: m.name,
-                transactionCount: m.transactionCount,
-              }));
-            if (ungroupedEntries.length > 0) {
-              const mostCommon = ungroupedEntries.reduce((a, b) =>
-                a.transactionCount > b.transactionCount ? a : b
-              );
-              groups.push({
-                id: crypto.randomUUID(),
-                entries: ungroupedEntries,
-                editedName: mostCommon.name,
-                isSplit: false,
-              });
-            }
-            setEditModalGroups(groups);
+            setEditModalGroups(groupMerchants(shared.merchants, cleanupRules));
             setSharedIbanEditModalOpen(true);
           },
           [cleanupRules]
@@ -681,15 +650,7 @@ export default function AddressBook() {
             data.ibans,
             data.names
           );
-          queryClient.invalidateQueries({
-            queryKey: ['addressbook', activeProfileId],
-          });
-          queryClient.invalidateQueries({
-            queryKey: ['transactions', activeProfileId],
-          });
-          queryClient.invalidateQueries({
-            queryKey: ['sharedIbans', activeProfileId],
-          });
+          await refreshContacts(queryClient, activeProfileId);
           toast.success(
             t.addressBook?.contactSplit?.replace(
               '{count}',

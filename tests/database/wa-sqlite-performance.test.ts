@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SQLite from 'better-sqlite3';
+import { LATEST_MIGRATION_VERSION } from '../../packages/database/src/migrations';
 import { Database } from '../../packages/database/src/wa-sqlite';
 import type {
   DatabaseOptions,
@@ -555,7 +556,7 @@ describe('WASM database operation resource use', () => {
   });
 
   it('checks pending migrations without waiting behind its own queue lock', async () => {
-    const { db, sqlite } = databaseWithRows([[23]]);
+    const { db, sqlite } = databaseWithRows([[LATEST_MIGRATION_VERSION]]);
     sqlite.column_names.mockReturnValue(['version']);
     expect(await db.checkPendingMigrations()).toBe(0);
     expect(sqlite.step).toHaveBeenCalledTimes(2);

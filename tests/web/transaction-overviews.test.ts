@@ -101,14 +101,13 @@ describe('shared IBANs', () => {
     expect(shared).toHaveLength(1);
     expect(shared[0]).toMatchObject({
       iban: 'PSP',
-      merchantCount: 3,
+      merchantCount: 2,
       isMarkedShared: false,
       isPartiallyResolved: false,
     });
     expect(shared[0].merchants).toEqual(
       expect.arrayContaining([
-        { name: 'Shop', transactionCount: 2 },
-        { name: 'SHOP', transactionCount: 1 },
+        { name: 'Shop', transactionCount: 3 },
         { name: 'Cinema', transactionCount: 2 },
       ])
     );
@@ -125,10 +124,8 @@ describe('shared IBANs', () => {
       isMarkedShared: true,
       providerName: 'Adyen',
     });
-    expect(shared.find(({ iban }) => iban === 'SINGLE')).toMatchObject({
-      isPartiallyResolved: true,
-      merchantCount: 1,
-    });
+    // One name on one IBAN is an ordinary contact.
+    expect(shared.find(({ iban }) => iban === 'SINGLE')).toBeUndefined();
   });
 });
 
