@@ -1,4 +1,5 @@
 import { query, queryOne } from '../db/index.js';
+import { contactIdSql, sharedIbansJson } from './contact-links.js';
 import type {
   DashboardStats,
   MonthlyData,
@@ -417,38 +418,11 @@ export function getTransactions(filters: TransactionFilters): {
 
   // Filter by address book ID - inclusive matching to match UI badge logic
   if (filters.addressBookId) {
-    const contact = queryOne<{ iban: string; original_name: string | null }>(
-      'SELECT iban, original_name FROM address_book WHERE id = ?',
-      [filters.addressBookId]
+    sql += ` AND ${contactIdSql('t')} = ?`;
+    params.push(
+      sharedIbansJson(Number(filters.profileId)),
+      Number(filters.addressBookId)
     );
-
-    if (contact) {
-      const contactIbans = query<{ iban: string }>(
-        'SELECT iban FROM contact_ibans WHERE contact_id = ?',
-        [filters.addressBookId]
-      ).map((r) => r.iban);
-
-      const allIbans = [contact.iban, ...contactIbans].filter(Boolean);
-      const ibanPlaceholders = allIbans.map(() => '?').join(',');
-
-      if (contact.original_name) {
-        // Shared IBAN: must match IBAN AND name
-        sql += ` AND (t.address_book_id = ? OR (t.address_book_id IS NULL AND t.opposing_account_iban IN (${ibanPlaceholders}) AND (t.opposing_account_name = ? OR t.merchant_name = ?)))`;
-        params.push(
-          filters.addressBookId,
-          ...allIbans,
-          contact.original_name,
-          contact.original_name
-        );
-      } else {
-        // Regular IBAN: match address_book_id OR IBAN
-        sql += ` AND (t.address_book_id = ? OR (t.address_book_id IS NULL AND t.opposing_account_iban IN (${ibanPlaceholders})))`;
-        params.push(filters.addressBookId, ...allIbans);
-      }
-    } else {
-      sql += ' AND t.address_book_id = ?';
-      params.push(filters.addressBookId);
-    }
   }
 
   // Filter by payment methods

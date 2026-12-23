@@ -12,6 +12,11 @@ import {
 import { applyCategoryRules } from '../services/categorization.js';
 import { getEffectiveProfileId } from '../middleware/profileAuth.js';
 import { getTransferCategoryId } from '../services/transfer-category.js';
+import {
+  findSharedIbans,
+  linkTransactions,
+  mergeDuplicateContacts,
+} from '../services/contact-links.js';
 import { isRegexSafe, escapeRegex } from '../utils/index.js';
 import type { TransactionCreate } from '@fluxby/shared';
 
@@ -66,20 +71,6 @@ function applyCleanupRules(name: string, rules: { pattern: string }[]): string {
 }
 
 /**
- * Check if an IBAN has multiple different merchant names in transactions
- * Returns the count of different names
- */
-function _getIbanNameCount(iban: string): number {
-  const result = queryOne<{ name_count: number }>(
-    `SELECT COUNT(DISTINCT opposing_account_name) as name_count 
-     FROM transactions 
-     WHERE opposing_account_iban = ?`,
-    [iban]
-  );
-  return result?.name_count || 0;
-}
-
-/**
  * Add IBAN to address book with cleaned name if not already present
  * Also excludes our own accounts and shared IBANs (payment processors)
  *
@@ -90,26 +81,15 @@ function _getIbanNameCount(iban: string): number {
  * If a contact with the same name already exists, the IBAN is merged
  * into the existing contact (added to contact_ibans junction table).
  *
- * @param profileId - The profile ID to associate the address book entry with
  */
-function addToAddressBookIfNew(
-  iban: string,
-  name: string,
-  cleanupRules: { pattern: string }[],
-  profileId: number
-): boolean {
-  if (!iban || iban.trim() === '') return false;
-  const map = new Map<string, string>();
-  map.set(iban, name);
-  return batchAddContacts(map, cleanupRules, profileId) > 0;
-}
-
 function batchAddContacts(
   uniqueIbanMap: Map<string, string>,
   cleanupRules: { pattern: string }[],
   profileId: number
-): number {
-  if (uniqueIbanMap.size === 0) return 0;
+): { added: number; merged: number } {
+  let added = 0;
+  let merged = 0;
+  if (uniqueIbanMap.size === 0) return { added, merged };
 
   const ibans = Array.from(uniqueIbanMap.keys());
   const normalizedIbans = ibans.map((iban) => iban.toUpperCase().trim());
@@ -122,13 +102,8 @@ function batchAddContacts(
     ).map((r) => r.iban.toUpperCase())
   );
 
-  // 2. Get all existing shared IBANs
-  const sharedIbans = new Set(
-    query<{ iban: string }>(
-      `SELECT iban FROM shared_ibans WHERE iban IN (${normalizedIbans.map(() => '?').join(',')})`,
-      normalizedIbans
-    ).map((r) => r.iban.toUpperCase())
-  );
+  // 2. Get all shared IBANs, marked or with several names
+  const sharedIbans = findSharedIbans(profileId);
 
   // 3. Get all existing links in contact_ibans for this profile
   const existingLinks = new Set(
@@ -148,30 +123,16 @@ function batchAddContacts(
     ).map((r) => r.iban.toUpperCase())
   );
 
-  let addedCount = 0;
-
   for (const [iban, name] of uniqueIbanMap) {
     const norm = iban.toUpperCase().trim();
     if (ownAccountIbans.has(norm)) continue;
-    if (sharedIbans.has(norm)) continue;
-
-    const cleanedName = applyCleanupRules(name, cleanupRules);
-
-    // Still need to check name count in transactions for shared IBAN detection
-    // This is still a per-IBAN query but at least we've filtered out most obvious ones
-    const nameCount =
-      queryOne<{ name_count: number }>(
-        `SELECT COUNT(DISTINCT opposing_account_name) as name_count 
-         FROM transactions 
-         WHERE opposing_account_iban = ? AND profile_id = ?`,
-        [norm, profileId]
-      )?.name_count || 0;
-
-    if (nameCount > 1) {
+    if (sharedIbans.has(norm)) {
       run('INSERT OR IGNORE INTO shared_ibans (iban) VALUES (?)', [norm]);
       continue;
     }
     if (existingLinks.has(norm) || existingEntries.has(norm)) continue;
+
+    const cleanedName = applyCleanupRules(name, cleanupRules);
 
     // Match by name
     const existingContactByName = queryOne<{ id: number; iban: string }>(
@@ -188,7 +149,7 @@ function batchAddContacts(
         'INSERT OR IGNORE INTO contact_ibans (contact_id, iban, is_primary) VALUES (?, ?, 1)',
         [existingContactByName.id, existingContactByName.iban]
       );
-      addedCount++;
+      merged++;
       continue;
     }
 
@@ -204,11 +165,11 @@ function batchAddContacts(
         'INSERT OR IGNORE INTO contact_ibans (contact_id, iban, is_primary) VALUES (?, ?, 1)',
         [newContactId, norm]
       );
-      addedCount++;
+      added++;
     }
   }
 
-  return addedCount;
+  return { added, merged };
 }
 
 function getExistingImportHashes(profileId: number | string): Set<string> {
@@ -537,82 +498,16 @@ router.post('/csv', upload.single('file'), async (req, res) => {
     // Add all unique IBANs to address book in batch
     batchAddContacts(uniqueIbanMap, cleanupRules, profileId);
 
-    // Link newly imported transactions to their address book entries
-    // This handles both direct IBAN matches and contact_ibans junction table matches
-    // Note: We do NOT overwrite the transaction's merchant_name - that comes from the CSV
-    // and should only be changed by explicit user action
-
-    // 1. Link via direct address_book IBAN match
-    run(
-      `UPDATE transactions
-       SET address_book_id = (
-         SELECT ab.id FROM address_book ab 
-         WHERE ab.iban = transactions.opposing_account_iban
-         AND ab.profile_id = ?
-       )
-       WHERE opposing_account_iban IN (SELECT iban FROM address_book WHERE profile_id = ?)
-         AND opposing_account_iban NOT IN (SELECT iban FROM shared_ibans)
-         AND profile_id = ?
-         AND address_book_id IS NULL
-         AND import_hash IN (${categorizedTransactions
-           .map(() => '?')
-           .join(',')})`,
-      [
-        profileId,
-        profileId,
-        profileId,
-        ...categorizedTransactions.map((tx) => tx.importHash),
-      ]
-    );
-
-    // 2. Link via contact_ibans junction table (for contacts with multiple IBANs)
-    run(
-      `UPDATE transactions
-       SET address_book_id = (
-         SELECT ci.contact_id FROM contact_ibans ci
-         JOIN address_book ab ON ab.id = ci.contact_id
-         WHERE ci.iban = transactions.opposing_account_iban
-         AND ab.profile_id = ?
-       )
-       WHERE opposing_account_iban IN (SELECT ci.iban FROM contact_ibans ci JOIN address_book ab ON ab.id = ci.contact_id WHERE ab.profile_id = ?)
-         AND opposing_account_iban NOT IN (SELECT iban FROM shared_ibans)
-         AND profile_id = ?
-         AND address_book_id IS NULL
-         AND import_hash IN (${categorizedTransactions
-           .map(() => '?')
-           .join(',')})`,
-      [
-        profileId,
-        profileId,
-        profileId,
-        ...categorizedTransactions.map((tx) => tx.importHash),
-      ]
-    );
-
-    // 3. For shared IBANs: if an existing transaction with same IBAN+name has an address_book_id,
-    // link new transactions with the same IBAN+name to the same address
-    run(
-      `UPDATE transactions AS t
-       SET address_book_id = (
-         SELECT t2.address_book_id 
-         FROM transactions t2 
-         WHERE t2.opposing_account_iban = t.opposing_account_iban
-           AND t2.opposing_account_name = t.opposing_account_name
-           AND t2.address_book_id IS NOT NULL
-           AND t2.profile_id = ?
-         LIMIT 1
-       )
-       WHERE t.opposing_account_iban IN (SELECT iban FROM shared_ibans)
-         AND t.profile_id = ?
-         AND t.address_book_id IS NULL
-         AND t.import_hash IN (${categorizedTransactions
-           .map(() => '?')
-           .join(',')})`,
-      [
-        profileId,
-        profileId,
-        ...categorizedTransactions.map((tx) => tx.importHash),
-      ]
+    linkTransactions(
+      profileId,
+      query<{ id: number }>(
+        `SELECT id FROM transactions
+         WHERE profile_id = ? AND import_hash IN (SELECT value FROM json_each(?))`,
+        [
+          profileId,
+          JSON.stringify(categorizedTransactions.map((tx) => tx.importHash)),
+        ]
+      ).map(({ id }) => id)
     );
 
     // Ensure existing transactions in the database that reference one of our
@@ -1132,6 +1027,8 @@ router.post('/generic/import', upload.single('file'), async (req, res) => {
     // Get cleanup rules
     const cleanupRules = getCleanupRules();
     let importedCount = 0;
+    const importedIds: number[] = [];
+    const newIbans = new Map<string, string>();
 
     // Insert transactions (use OR IGNORE for any edge cases)
     for (const tx of categorizedTransactions) {
@@ -1170,19 +1067,16 @@ router.post('/generic/import', upload.single('file'), async (req, res) => {
 
       // Only count if actually inserted (changes > 0)
       if (result.changes > 0) {
-        // Add to address book if IBAN present
-        if (tx.opposingAccountIban && tx.opposingAccountName) {
-          addToAddressBookIfNew(
-            tx.opposingAccountIban,
-            tx.opposingAccountName,
-            cleanupRules,
-            profileId
-          );
-        }
-
+        importedIds.push(Number(result.lastInsertRowid));
+        if (tx.opposingAccountIban?.trim() && tx.opposingAccountName)
+          newIbans.set(tx.opposingAccountIban, tx.opposingAccountName);
         importedCount++;
       }
     }
+
+    // Look at the IBANs after all rows are in, so shared IBANs are recognized
+    batchAddContacts(newIbans, cleanupRules, profileId);
+    linkTransactions(profileId, importedIds);
 
     // Update import status
     run(
@@ -1340,78 +1234,36 @@ router.post('/preview', upload.single('file'), (req, res) => {
  */
 router.post('/backfill-addressbook', (req, res) => {
   try {
+    const profileId = getEffectiveProfileId(req);
     // Get cleanup rules to apply to names
     const cleanupRules = getCleanupRules();
 
-    // Get all unique opposing IBANs from transactions that are not in address book
-    // Using GROUP BY to get the most recent name for each IBAN
-    const newEntries = query<{
-      iban: string;
-      name: string;
-    }>(
-      `SELECT 
-        t.opposing_account_iban as iban,
-        COALESCE(t.opposing_account_name, t.merchant_name, 'Onbekend') as name
-      FROM transactions t
-      WHERE t.opposing_account_iban IS NOT NULL 
-        AND t.opposing_account_iban != ''
-        AND t.opposing_account_iban NOT IN (SELECT iban FROM address_book)
-        AND t.opposing_account_iban NOT IN (SELECT iban FROM accounts)
-      GROUP BY t.opposing_account_iban
-      ORDER BY t.date DESC`
+    // The most recent name of each IBAN; SQLite takes it from the latest row
+    const candidates = query<{ iban: string; name: string }>(
+      `SELECT opposing_account_iban AS iban, MAX(date),
+              COALESCE(NULLIF(opposing_account_name, ''), merchant_name, 'Onbekend') AS name
+       FROM transactions
+       WHERE profile_id = ?
+         AND opposing_account_iban IS NOT NULL AND opposing_account_iban != ''
+         AND opposing_account_iban NOT IN (SELECT iban FROM accounts WHERE iban IS NOT NULL)
+         AND opposing_account_iban NOT IN (SELECT iban FROM address_book WHERE profile_id = ?)
+         AND opposing_account_iban NOT IN (
+           SELECT ci.iban FROM contact_ibans ci
+           JOIN address_book ab ON ab.id = ci.contact_id WHERE ab.profile_id = ?
+         )
+       GROUP BY opposing_account_iban`,
+      [profileId, profileId, profileId]
     );
-
-    let addedCount = 0;
-    let mergedCount = 0;
-    for (const entry of newEntries) {
-      // Apply cleanup rules to name
-      const cleanedName = applyCleanupRules(entry.name, cleanupRules);
-      const normalizedIban = entry.iban.toUpperCase().trim();
-
-      // Skip if already in contact_ibans
-      const existingIbanLink = queryOne<{ contact_id: number }>(
-        'SELECT contact_id FROM contact_ibans WHERE iban = ?',
-        [normalizedIban]
-      );
-      if (existingIbanLink) continue;
-
-      // Check if a contact with same name exists (case-insensitive)
-      const existingContactByName = queryOne<{ id: number; iban: string }>(
-        'SELECT id, iban FROM address_book WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))',
-        [cleanedName]
-      );
-
-      if (existingContactByName) {
-        // Merge into existing contact
-        run(
-          'INSERT OR IGNORE INTO contact_ibans (contact_id, iban, is_primary) VALUES (?, ?, 0)',
-          [existingContactByName.id, normalizedIban]
-        );
-        run(
-          'INSERT OR IGNORE INTO contact_ibans (contact_id, iban, is_primary) VALUES (?, ?, 1)',
-          [existingContactByName.id, existingContactByName.iban]
-        );
-        mergedCount++;
-      } else {
-        // Insert as new contact
-        const result = run(
-          'INSERT OR IGNORE INTO address_book (iban, name) VALUES (?, ?)',
-          [normalizedIban, cleanedName]
-        );
-        if (result.changes > 0) {
-          const newContactId = result.lastInsertRowid;
-          run(
-            'INSERT OR IGNORE INTO contact_ibans (contact_id, iban, is_primary) VALUES (?, ?, 1)',
-            [newContactId, normalizedIban]
-          );
-          addedCount++;
-        }
-      }
-    }
+    const { added, merged } = batchAddContacts(
+      new Map(candidates.map(({ iban, name }) => [iban, name])),
+      cleanupRules,
+      profileId
+    );
 
     // Also update existing address book entries to apply cleanup rules
     const existingEntries = query<{ id: number; name: string }>(
-      'SELECT id, name FROM address_book'
+      'SELECT id, name FROM address_book WHERE profile_id = ?',
+      [profileId]
     );
     let updatedCount = 0;
     for (const entry of existingEntries) {
@@ -1428,9 +1280,9 @@ router.post('/backfill-addressbook', (req, res) => {
     res.json({
       success: true,
       data: {
-        found: newEntries.length,
-        added: addedCount,
-        merged: mergedCount,
+        found: candidates.length,
+        added,
+        merged,
         updated: updatedCount,
       },
     });
@@ -1455,56 +1307,17 @@ router.post('/backfill-addressbook', (req, res) => {
  *       200:
  *         description: Number of entries merged
  */
-router.post('/merge-duplicate-names', (_req, res) => {
+router.post('/merge-duplicate-names', (req, res) => {
   try {
-    // Find all names that have duplicates (case-insensitive)
-    const duplicateNames = query<{ name: string; count: number }>(
-      `SELECT LOWER(TRIM(name)) as name, COUNT(*) as count 
-       FROM address_book 
-       GROUP BY LOWER(TRIM(name)) 
-       HAVING COUNT(*) > 1`
+    const { merged, groups } = mergeDuplicateContacts(
+      getEffectiveProfileId(req)
     );
-
-    let mergedCount = 0;
-    for (const dup of duplicateNames) {
-      // Get all entries with this name
-      const entries = query<{ id: number; iban: string; name: string }>(
-        'SELECT id, iban, name FROM address_book WHERE LOWER(TRIM(name)) = ?',
-        [dup.name]
-      );
-
-      if (entries.length < 2) continue;
-
-      // Keep the first entry as the primary, merge others into it
-      const primaryEntry = entries[0];
-
-      // Ensure primary IBAN is in junction table
-      run(
-        'INSERT OR IGNORE INTO contact_ibans (contact_id, iban, is_primary) VALUES (?, ?, 1)',
-        [primaryEntry.id, primaryEntry.iban]
-      );
-
-      // Merge other entries into the primary
-      for (let i = 1; i < entries.length; i++) {
-        const entry = entries[i];
-
-        // Add this IBAN to the primary contact
-        run(
-          'INSERT OR IGNORE INTO contact_ibans (contact_id, iban, is_primary) VALUES (?, ?, 0)',
-          [primaryEntry.id, entry.iban]
-        );
-
-        // Delete the duplicate address_book entry
-        run('DELETE FROM address_book WHERE id = ?', [entry.id]);
-        mergedCount++;
-      }
-    }
 
     res.json({
       success: true,
       data: {
-        duplicateGroups: duplicateNames.length,
-        entriesMerged: mergedCount,
+        duplicateGroups: groups.length,
+        entriesMerged: merged,
       },
     });
   } catch (error) {

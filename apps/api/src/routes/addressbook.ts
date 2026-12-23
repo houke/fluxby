@@ -16,6 +16,17 @@ import {
   lookupByIbanSchema,
 } from '../middleware/validation.js';
 import { escapeRegex } from '../utils/index.js';
+import {
+  CONTACT_STATS_SQL,
+  assignTransactions,
+  contactTransactionIds,
+  findSharedIbans,
+  getTopAccounts,
+  mergeContacts,
+  mergeDuplicateContacts,
+  sharedIbansJson,
+  splitContact,
+} from '../services/contact-links.js';
 
 const router = Router();
 
@@ -170,40 +181,27 @@ function syncTransactionsToContact(
     if (!ibans.includes(primary)) ibans.push(primary);
   }
 
+  const shared = findSharedIbans(profileId);
   for (const iban of ibans) {
-    if (contact.original_name) {
-      // For shared IBANs, only link transactions that match the original name
-      run(
-        `UPDATE transactions SET address_book_id = ?, merchant_name = ?
-         WHERE profile_id = ? AND opposing_account_iban = ? 
-         AND (opposing_account_name = ? OR merchant_name = ?)
-         AND address_book_id IS NULL`,
-        [
-          contactId,
-          cleanedName,
-          profileId,
-          iban,
-          contact.original_name,
-          contact.original_name,
-        ]
-      );
-    } else {
-      // For regular contacts, link all transactions with this IBAN if they aren't already linked
-      // or if they are linked to another contact but the IBAN is owned by this one.
-      // We check shared_ibans to avoid stealing transactions from payment processors.
-      const isSharedIban = queryOne<{ id: number }>(
-        'SELECT id FROM shared_ibans WHERE iban = ?',
-        [iban]
-      );
-
-      if (!isSharedIban) {
-        run(
-          `UPDATE transactions SET address_book_id = ?, merchant_name = ?
-           WHERE profile_id = ? AND opposing_account_iban = ? AND address_book_id IS NULL`,
-          [contactId, cleanedName, profileId, iban]
-        );
-      }
-    }
+    // On a shared IBAN, only take the transactions with this contact's name.
+    const names = [contact.name, contact.original_name ?? contact.name];
+    run(
+      `UPDATE transactions SET address_book_id = ?, merchant_name = ?
+       WHERE profile_id = ? AND opposing_account_iban = ? AND address_book_id IS NULL
+         ${
+           shared.has(iban)
+             ? `AND (LOWER(TRIM(opposing_account_name)) IN (LOWER(TRIM(?)), LOWER(TRIM(?)))
+                  OR LOWER(TRIM(merchant_name)) IN (LOWER(TRIM(?)), LOWER(TRIM(?))))`
+             : ''
+         }`,
+      [
+        contactId,
+        cleanedName,
+        profileId,
+        iban,
+        ...(shared.has(iban) ? [...names, ...names] : []),
+      ]
+    );
   }
 }
 
@@ -227,7 +225,6 @@ router.get('/', (req, res) => {
     const profileId = getEffectiveProfileId(req);
 
     // Get all address book entries with stats
-    // Link transactions to address book entries via direct address_book_id foreign key only
     const rows = query<
       DBAddressBookEntry & {
         transaction_count: number;
@@ -245,27 +242,16 @@ router.get('/', (req, res) => {
         ab.notes,
         ab.created_at,
         ab.original_name,
-        COUNT(DISTINCT t.id) as transaction_count,
-        COALESCE(SUM(CASE WHEN t.amount > 0 THEN t.amount ELSE 0 END), 0) as total_income,
-        COALESCE(SUM(CASE WHEN t.amount < 0 THEN ABS(t.amount) ELSE 0 END), 0) as total_expenses,
-        MAX(t.date) as last_transaction_date
+        COALESCE(stats.transaction_count, 0) as transaction_count,
+        COALESCE(stats.total_income, 0) as total_income,
+        COALESCE(stats.total_expenses, 0) as total_expenses,
+        stats.last_transaction_date
       FROM address_book ab
-      LEFT JOIN transactions t ON (
-        t.address_book_id = ab.id 
-        OR (
-          t.address_book_id IS NULL 
-          AND t.opposing_account_iban IN (SELECT iban FROM contact_ibans WHERE contact_id = ab.id)
-          AND (
-            ab.original_name IS NULL 
-            OR (t.opposing_account_name = ab.original_name OR t.merchant_name = ab.original_name)
-          )
-        )
-      )
+      LEFT JOIN (${CONTACT_STATS_SQL}) stats ON stats.contact_id = ab.id
       WHERE ab.profile_id = ?
-      GROUP BY ab.id
       ORDER BY ab.name
     `,
-      [profileId]
+      [sharedIbansJson(profileId), profileId, profileId]
     );
 
     // Get all IBANs for each contact (from contact_ibans)
@@ -360,98 +346,8 @@ router.get('/top-accounts', (req, res) => {
     const endDate = req.query.endDate as string | undefined;
     const profileId = getEffectiveProfileId(req);
 
-    let amountCondition = '';
-    if (type === 'expense') {
-      amountCondition = 'AND t.amount < 0';
-    } else if (type === 'income') {
-      amountCondition = 'AND t.amount > 0';
-    }
-
-    let dateCondition = '';
-    // Build params: [profileId for subquery1, profileId for subquery2, profileId for main WHERE, ...dateParams, limit]
-    const queryParams: (string | number)[] = [profileId, profileId, profileId];
-    if (startDate && endDate) {
-      dateCondition = 'AND t.date >= ? AND t.date <= ?';
-      queryParams.push(startDate, endDate);
-    }
-    queryParams.push(limit);
-
-    // Query transactions first, then LEFT JOIN to address_book
-    // Use a subquery to find the address_book entry to avoid duplicate rows
-    // when a contact has both direct IBAN match and contact_ibans match
-    const rows = query<{
-      iban: string;
-      name: string;
-      description: string | null;
-      is_in_addressbook: number;
-      addressbook_id: number | null;
-      transaction_count: number;
-      total_amount: number;
-      net_amount: number;
-    }>(
-      `
-      SELECT 
-        t.opposing_account_iban as iban,
-        COALESCE(ab.name, t.opposing_account_name) as name,
-        ab.description,
-        CASE WHEN ab.id IS NOT NULL THEN 1 ELSE 0 END as is_in_addressbook,
-        ab.id as addressbook_id,
-        COUNT(t.id) as transaction_count,
-        SUM(ABS(t.amount)) as total_amount,
-        SUM(t.amount) as net_amount
-      FROM transactions t
-      LEFT JOIN (
-        -- Subquery to get unique address_book entry for each IBAN
-        -- Prioritizes direct IBAN match over contact_ibans match
-        SELECT DISTINCT 
-          COALESCE(ab_direct.iban, ci.iban) as lookup_iban,
-          COALESCE(ab_direct.id, ab_via_ci.id) as id,
-          COALESCE(ab_direct.name, ab_via_ci.name) as name,
-          COALESCE(ab_direct.description, ab_via_ci.description) as description
-        FROM (
-          SELECT opposing_account_iban AS iban FROM transactions WHERE profile_id = ? AND opposing_account_iban IS NOT NULL GROUP BY opposing_account_iban
-        ) unique_ibans
-        LEFT JOIN address_book ab_direct ON ab_direct.iban = unique_ibans.iban AND ab_direct.profile_id = ?
-        LEFT JOIN contact_ibans ci ON ci.iban = unique_ibans.iban
-        LEFT JOIN address_book ab_via_ci ON ab_via_ci.id = ci.contact_id
-        WHERE ab_direct.id IS NOT NULL OR ab_via_ci.id IS NOT NULL
-      ) ab ON ab.lookup_iban = t.opposing_account_iban
-      WHERE t.profile_id = ?
-        AND t.type != 'transfer'
-        AND t.opposing_account_iban IS NOT NULL
-        AND t.opposing_account_iban != ''
-        ${amountCondition}
-        ${dateCondition}
-      GROUP BY t.opposing_account_iban
-      ORDER BY total_amount DESC
-      LIMIT ?
-    `,
-      queryParams
-    );
-
-    // Build count query params
-    const countParams: (string | number)[] = [profileId];
-    if (startDate && endDate) {
-      countParams.push(startDate, endDate);
-    }
-
-    const totalCount = queryOne<{ count: number }>(
-      `
-      SELECT COUNT(*) as count
-      FROM (
-        SELECT t.opposing_account_iban
-        FROM transactions t
-        WHERE t.profile_id = ?
-          AND t.type != 'transfer'
-          AND t.opposing_account_iban IS NOT NULL
-          AND t.opposing_account_iban != ''
-          ${amountCondition}
-          ${dateCondition}
-        GROUP BY t.opposing_account_iban
-      )
-    `,
-      countParams
-    );
+    const rows = getTopAccounts(profileId, { type, startDate, endDate, limit });
+    const totalCount = rows[0]?.total_count ?? 0;
 
     res.json({
       success: true,
@@ -460,14 +356,14 @@ router.get('/top-accounts', (req, res) => {
           iban: row.iban,
           name: row.name,
           description: row.description,
-          isInAddressBook: row.is_in_addressbook === 1,
+          isInAddressBook: row.addressbook_id !== null,
           addressBookId: row.addressbook_id,
           transactionCount: row.transaction_count,
           totalAmount: row.total_amount,
           netAmount: row.net_amount,
         })),
-        totalCount: totalCount?.count || 0,
-        hasMore: (totalCount?.count || 0) > limit,
+        totalCount,
+        hasMore: totalCount > limit,
       },
     });
   } catch (error) {
@@ -1011,82 +907,30 @@ router.post('/detect-shared', (req, res) => {
   try {
     const profileId = getEffectiveProfileId(req);
 
-    // Find IBANs with multiple merchant names in this profile
-    // Exclude IBANs that are already in the address book as regular contacts
-    const sharedIbans = query<{ iban: string; name_count: number }>(
-      `SELECT 
-        opposing_account_iban as iban,
-        COUNT(DISTINCT opposing_account_name) as name_count
-      FROM transactions 
-      WHERE opposing_account_iban IS NOT NULL 
-        AND opposing_account_iban != ''
-        AND opposing_account_iban NOT IN (SELECT iban FROM accounts)
-        AND profile_id = ?
-        AND opposing_account_iban NOT IN (
-          SELECT iban FROM address_book 
-          WHERE profile_id = ? AND original_name IS NULL
-        )
-        AND opposing_account_iban NOT IN (
-          SELECT ci.iban FROM contact_ibans ci
-          JOIN address_book ab ON ci.contact_id = ab.id
-          WHERE ab.profile_id = ?
-        )
-      GROUP BY opposing_account_iban
-      HAVING name_count > 1`,
-      [profileId, profileId, profileId]
-    );
+    // IBANs with several names in this profile, also when a contact has them.
+    const sharedIbans = [...findSharedIbans(profileId)];
 
     let addedToShared = 0;
 
-    for (const si of sharedIbans) {
+    for (const iban of sharedIbans) {
       // Add to shared_ibans (global)
       const insertResult = run(
         'INSERT OR IGNORE INTO shared_ibans (iban) VALUES (?)',
-        [si.iban]
+        [iban]
       );
       if (insertResult.changes > 0) {
         addedToShared++;
       }
     }
 
-    // Count how many unresolved merchants remain (for the toast message)
-    let unresolvedCount = 0;
-    for (const si of sharedIbans) {
-      // Check both shared_iban_merchants (global) and address_book (profile-specific)
-      const resolvedMerchants = query<{ original_name: string }>(
-        `SELECT original_name FROM shared_iban_merchants WHERE iban = ?
-         UNION
-         SELECT original_name FROM address_book 
-         WHERE iban = ? AND profile_id = ? AND original_name IS NOT NULL`,
-        [si.iban, si.iban, profileId]
-      );
-      const resolvedNames = resolvedMerchants.map((m) => m.original_name);
-
-      const unresolvedMerchantsQuery =
-        resolvedNames.length > 0
-          ? `SELECT COUNT(DISTINCT opposing_account_name) as count
-           FROM transactions
-           WHERE opposing_account_iban = ?
-           AND profile_id = ?
-           AND opposing_account_name NOT IN (${resolvedNames
-             .map(() => '?')
-             .join(',')})`
-          : `SELECT COUNT(DISTINCT opposing_account_name) as count
-           FROM transactions
-           WHERE opposing_account_iban = ?
-           AND profile_id = ?`;
-
-      const unresolvedMerchants = queryOne<{ count: number }>(
-        unresolvedMerchantsQuery,
-        resolvedNames.length > 0
-          ? [si.iban, profileId, ...resolvedNames]
-          : [si.iban, profileId]
-      );
-
-      if (unresolvedMerchants && unresolvedMerchants.count > 0) {
-        unresolvedCount++;
-      }
-    }
+    // Count the shared IBANs with transactions that have no contact yet
+    const unresolvedCount =
+      queryOne<{ count: number }>(
+        `SELECT COUNT(DISTINCT opposing_account_iban) AS count FROM transactions
+         WHERE profile_id = ? AND address_book_id IS NULL
+           AND opposing_account_iban IN (SELECT value FROM json_each(?))`,
+        [profileId, JSON.stringify(sharedIbans)]
+      )?.count ?? 0;
 
     res.json({
       success: true,
@@ -2023,17 +1867,15 @@ router.get('/:id', (req, res) => {
           ab.description,
           ab.notes,
           ab.created_at,
-          COUNT(t.id) as transaction_count,
-          COALESCE(SUM(CASE WHEN t.amount > 0 THEN t.amount ELSE 0 END), 0) as total_income,
-          COALESCE(SUM(CASE WHEN t.amount < 0 THEN ABS(t.amount) ELSE 0 END), 0) as total_expenses,
-          MAX(t.date) as last_transaction_date
+          COALESCE(stats.transaction_count, 0) as transaction_count,
+          COALESCE(stats.total_income, 0) as total_income,
+          COALESCE(stats.total_expenses, 0) as total_expenses,
+          stats.last_transaction_date
         FROM address_book ab
-        LEFT JOIN contact_ibans ci ON ci.contact_id = ab.id
-        LEFT JOIN transactions t ON (t.opposing_account_iban = ci.iban OR t.opposing_account_iban = ab.iban) AND t.profile_id = ?
+        LEFT JOIN (${CONTACT_STATS_SQL}) stats ON stats.contact_id = ab.id
         WHERE ab.id = ? AND ab.profile_id = ?
-        GROUP BY ab.id
       `,
-        [profileId, id, profileId]
+        [sharedIbansJson(profileId), profileId, id, profileId]
       );
     }
 
@@ -2179,10 +2021,7 @@ router.post('/', validate(createAddressBookEntrySchema), (req, res) => {
     const normalizedName = name.trim();
 
     // Check if this is a shared IBAN (payment processor used by multiple merchants)
-    const isSharedIban = queryOne<{ id: number }>(
-      'SELECT id FROM shared_ibans WHERE iban = ?',
-      [iban]
-    );
+    const isSharedIban = findSharedIbans(profileId).has(iban);
 
     if (isSharedIban) {
       // For shared IBANs, we create entries with original_name for proper matching
@@ -2203,6 +2042,7 @@ router.post('/', validate(createAddressBookEntrySchema), (req, res) => {
             [normalizedName, existingMerchant.id, profileId]
           );
         }
+        syncTransactionsToContact(existingMerchant.id, profileId, iban);
         return res.status(200).json({
           success: true,
           data: {
@@ -2236,6 +2076,7 @@ router.post('/', validate(createAddressBookEntrySchema), (req, res) => {
         'INSERT OR IGNORE INTO contact_ibans (contact_id, iban, is_primary) VALUES (?, ?, 1)',
         [newId, iban]
       );
+      syncTransactionsToContact(newId, profileId, iban);
 
       const newEntry = queryOne<DBAddressBookEntry>(
         'SELECT * FROM address_book WHERE id = ? AND profile_id = ?',
@@ -2573,48 +2414,7 @@ router.patch('/:id', validate(updateAddressBookEntrySchema), (req, res) => {
       );
 
       if (targetContact) {
-        // Merge this contact into the target contact
-        // 1. Get all IBANs from the current contact
-        const currentIbans = query<{ iban: string }>(
-          'SELECT ci.iban FROM contact_ibans ci JOIN address_book ab ON ci.contact_id = ab.id WHERE ci.contact_id = ? AND ab.profile_id = ?',
-          [id, profileId]
-        );
-
-        // Include the primary IBAN if not in junction table
-        const allCurrentIbans = new Set(currentIbans.map((i) => i.iban));
-        allCurrentIbans.add(existing.iban);
-
-        // 2. Ensure target contact's primary IBAN is in junction table
-        run(
-          'INSERT OR IGNORE INTO contact_ibans (contact_id, iban, is_primary) VALUES (?, ?, 1)',
-          [targetContact.id, targetContact.iban]
-        );
-
-        // 3. Move all IBANs to target contact
-        for (const iban of allCurrentIbans) {
-          run(
-            'INSERT OR IGNORE INTO contact_ibans (contact_id, iban, is_primary) VALUES (?, ?, 0)',
-            [targetContact.id, iban]
-          );
-        }
-
-        // 4. Update transactions to use the new name
-        for (const iban of allCurrentIbans) {
-          run(
-            `UPDATE transactions SET merchant_name = ? 
-             WHERE profile_id = ? AND opposing_account_iban = ?`,
-            [cleanedName, profileId, iban]
-          );
-        }
-
-        // 5. Delete the contact_ibans for the old contact
-        run('DELETE FROM contact_ibans WHERE contact_id = ?', [id]);
-
-        // 6. Delete the old contact
-        run('DELETE FROM address_book WHERE id = ? AND profile_id = ?', [
-          id,
-          profileId,
-        ]);
+        mergeContacts(profileId, targetContact.id, [id]);
 
         // Return the merged target contact
         const mergedContact = queryOne<DBAddressBookEntry>(
@@ -2638,31 +2438,12 @@ router.patch('/:id', validate(updateAddressBookEntrySchema), (req, res) => {
       updates.push('name = ?');
       params.push(cleanedName);
 
-      // Get all IBANs for this contact
-      const contactIbans = query<{ iban: string }>(
-        'SELECT ci.iban FROM contact_ibans ci JOIN address_book ab ON ci.contact_id = ab.id WHERE ci.contact_id = ? AND ab.profile_id = ?',
-        [id, profileId]
+      // Its transactions follow, also when only the IBAN connected them
+      assignTransactions(
+        contactTransactionIds(profileId, [id]),
+        id,
+        cleanedName
       );
-      const allIbans = new Set(contactIbans.map((i) => i.iban));
-      allIbans.add(existing.iban);
-
-      // Update transactions for all IBANs of this contact
-      for (const iban of allIbans) {
-        // Check if this IBAN is a shared IBAN (has multiple merchants)
-        const isShared = queryOne<{ id: number }>(
-          'SELECT id FROM shared_ibans WHERE iban = ?',
-          [iban]
-        );
-
-        if (!isShared) {
-          // Only update transactions if not a shared IBAN
-          run(
-            `UPDATE transactions SET merchant_name = ? 
-             WHERE profile_id = ? AND opposing_account_iban = ?`,
-            [cleanedName, profileId, iban]
-          );
-        }
-      }
     }
     if (description !== undefined) {
       updates.push('description = ?');
@@ -2912,10 +2693,7 @@ router.post('/:id/ibans', validate(addIbanToContactSchema), (req, res) => {
     }
 
     // Check if IBAN is known as a shared IBAN
-    const isSharedIban = queryOne<{ id: number }>(
-      'SELECT id FROM shared_ibans WHERE iban = ?',
-      [normalizedIban]
-    );
+    const isSharedIban = findSharedIbans(profileId).has(normalizedIban);
 
     // Check if IBAN is already assigned to another contact within this profile
     // For shared IBANs, we allow multiple contacts to have the same IBAN
@@ -3040,73 +2818,14 @@ router.delete('/:id/ibans/:ibanId', (req, res) => {
 router.post('/merge-duplicates', (req, res) => {
   try {
     const profileId = getEffectiveProfileId(req);
-    // Find duplicate names (case-insensitive)
-    const duplicates = query<{ name_lower: string; count: number }>(
-      `SELECT LOWER(name) as name_lower, COUNT(*) as count 
-       FROM address_book 
-       WHERE profile_id = ?
-       GROUP BY LOWER(name) 
-       HAVING count > 1`,
-      [profileId]
-    );
-
-    let totalMerged = 0;
-    let groupsMerged = 0;
-
-    for (const dup of duplicates) {
-      // Get all contacts with this name
-      const contacts = query<DBAddressBookEntry>(
-        'SELECT * FROM address_book WHERE LOWER(name) = ? AND profile_id = ? ORDER BY id ASC',
-        [dup.name_lower, profileId]
-      );
-
-      if (contacts.length < 2) continue;
-
-      const primaryContact = contacts[0];
-      const secondaryContacts = contacts.slice(1);
-
-      // Ensure primary IBAN is in contact_ibans
-      run(
-        'INSERT OR IGNORE INTO contact_ibans (contact_id, iban, is_primary) VALUES (?, ?, 1)',
-        [primaryContact.id, primaryContact.iban]
-      );
-
-      // Move all IBANs from secondary contacts to primary
-      for (const secondary of secondaryContacts) {
-        // Add secondary's primary IBAN to primary contact
-        if (secondary.iban) {
-          run(
-            'INSERT OR IGNORE INTO contact_ibans (contact_id, iban, is_primary) VALUES (?, ?, 0)',
-            [primaryContact.id, secondary.iban]
-          );
-        }
-
-        // Move any existing contact_ibans entries
-        run(`UPDATE contact_ibans SET contact_id = ? WHERE contact_id = ?`, [
-          primaryContact.id,
-          secondary.id,
-        ]);
-
-        // Delete the secondary contact
-        run('DELETE FROM address_book WHERE id = ? AND profile_id = ?', [
-          secondary.id,
-          profileId,
-        ]);
-        totalMerged++;
-      }
-
-      groupsMerged++;
-    }
+    const { merged, groups } = mergeDuplicateContacts(profileId);
 
     res.json({
       success: true,
       data: {
-        groupsMerged,
-        totalMerged,
-        duplicateGroups: duplicates.map((d) => ({
-          name: d.name_lower,
-          count: d.count,
-        })),
+        groupsMerged: groups.length,
+        totalMerged: merged,
+        duplicateGroups: groups,
       },
     });
   } catch (error) {
@@ -3261,115 +2980,19 @@ router.post('/merge', validate(mergeContactsSchema), (req, res) => {
         .json({ success: false, error: 'Primary contact not found' });
     }
 
-    // Get secondary contacts with their original_name for proper transaction matching
-    const secondaryContacts = query<{
-      id: number;
-      iban: string;
-      original_name: string | null;
-    }>(
-      `SELECT id, iban, original_name FROM address_book 
-       WHERE id IN (${secondaryIds.map(() => '?').join(',')}) AND profile_id = ?`,
-      [...secondaryIds, profileId]
-    );
-
-    // Get all IBANs from secondary contacts via contact_ibans (with contact_id)
-    const secondaryIbans = query<{ iban: string; contact_id: number }>(
-      `SELECT DISTINCT ci.iban, ci.contact_id FROM contact_ibans ci 
-        JOIN address_book ab ON ci.contact_id = ab.id
-        WHERE ci.contact_id IN (${secondaryIds.map(() => '?').join(',')}) AND ab.profile_id = ?`,
-      [...secondaryIds, profileId]
-    );
-
-    // Also get IBANs from address_book.iban column for contacts not yet migrated
-    const legacyIbans = query<{ iban: string }>(
-      `SELECT DISTINCT iban FROM address_book 
-        WHERE id IN (${secondaryIds.map(() => '?').join(',')})
-        AND profile_id = ?
-        AND iban IS NOT NULL AND iban != ''`,
-      [...secondaryIds, profileId]
-    );
-
-    // Combine all IBANs
-    const allIbans = new Set([
-      ...secondaryIbans.map((i) => i.iban),
-      ...legacyIbans.map((i) => i.iban),
-    ]);
-
-    // Add all IBANs to primary contact
-    for (const iban of allIbans) {
-      run(
-        'INSERT OR IGNORE INTO contact_ibans (contact_id, iban, is_primary) VALUES (?, ?, 0)',
-        [primaryId, iban]
-      );
-    }
-
-    // Update name if provided
-    if (name) {
-      run('UPDATE address_book SET name = ? WHERE id = ? AND profile_id = ?', [
-        name,
-        primaryId,
-        profileId,
-      ]);
-    }
-
-    // Get the final name of the primary contact
-    const finalPrimary = queryOne<{ name: string }>(
-      'SELECT name FROM address_book WHERE id = ? AND profile_id = ?',
-      [primaryId, profileId]
-    );
-    const finalName = finalPrimary?.name;
-
-    // Update transactions for all merged IBANs
-    // For shared IBANs, only update transactions matching the original_name
-    if (finalName) {
-      for (const iban of allIbans) {
-        // Check if this IBAN is a shared IBAN
-        const isSharedIban = queryOne<{ id: number }>(
-          'SELECT id FROM shared_ibans WHERE iban = ?',
-          [iban]
-        );
-
-        // Find the original_name for this IBAN from secondary contacts
-        const secondaryIbanInfo = secondaryIbans.find((si) => si.iban === iban);
-        const secondaryContact = secondaryIbanInfo
-          ? secondaryContacts.find((c) => c.id === secondaryIbanInfo.contact_id)
-          : secondaryContacts.find((c) => c.iban === iban);
-        const originalName = secondaryContact?.original_name;
-
-        if (isSharedIban && originalName) {
-          // For shared IBANs, only update transactions that match the original_name
-          run(
-            `UPDATE transactions SET merchant_name = ?, address_book_id = ?
-             WHERE profile_id = ? AND opposing_account_iban = ?
-             AND (LOWER(opposing_account_name) = LOWER(?) OR LOWER(merchant_name) = LOWER(?))`,
-            [finalName, primaryId, profileId, iban, originalName, originalName]
-          );
-        } else if (!isSharedIban) {
-          // For non-shared IBANs, update all transactions
-          run(
-            `UPDATE transactions SET merchant_name = ?, address_book_id = ?
-             WHERE profile_id = ? AND opposing_account_iban = ?`,
-            [finalName, primaryId, profileId, iban]
-          );
-        }
-        // If it's a shared IBAN without original_name, don't update to avoid affecting other merchants
-      }
-    }
-
-    // Delete secondary contacts (cascade will remove their contact_ibans entries)
-    run(
-      `DELETE FROM address_book WHERE id IN (${secondaryIds
-        .map(() => '?')
-        .join(',')}) AND profile_id = ?`,
-      [...secondaryIds, profileId]
+    const { mergedCount, ibansAdded } = mergeContacts(
+      profileId,
+      primaryId,
+      secondaryIds,
+      name
     );
 
     res.json({
       success: true,
       data: {
         primaryId,
-        mergedCount: secondaryIds.length,
-        ibansAdded: allIbans.size,
+        mergedCount,
+        ibansAdded,
       },
     });
   } catch (error) {
@@ -3438,151 +3061,9 @@ router.post('/split', validate(splitContactSchema), (req, res) => {
         .json({ success: false, error: 'Contact not found' });
     }
 
-    const warnings: string[] = [];
-    const created: number[] = [];
-    const merged: number[] = [];
-    const keptOnOriginal: string[] = [];
-
-    for (const m of mappings) {
-      const iban = m.iban.toUpperCase().trim();
-      const name = m.name.trim();
-
-      // If name already exists (case-insensitive), merge into that contact
-      const existingByName = queryOne<DBAddressBookEntry>(
-        'SELECT * FROM address_book WHERE profile_id = ? AND LOWER(name) = LOWER(?)',
-        [profileId, name]
-      );
-      if (existingByName) {
-        if (existingByName.id === contactId) {
-          // Name equals original contact name: keep this IBAN on original (no-op)
-          keptOnOriginal.push(iban);
-          continue;
-        }
-
-        // Merge into existing contact - add IBAN and update transactions
-        run(
-          'INSERT OR IGNORE INTO contact_ibans (contact_id, iban, is_primary) VALUES (?, ?, 0)',
-          [existingByName.id, iban]
-        );
-
-        // Update transactions to point to the existing contact
-        run(
-          `UPDATE transactions SET merchant_name = ?, address_book_id = ? WHERE profile_id = ? AND opposing_account_iban = ?`,
-          [existingByName.name, existingByName.id, profileId, iban]
-        );
-
-        // Remove this IBAN from the original contact
-        run('DELETE FROM contact_ibans WHERE contact_id = ? AND iban = ?', [
-          contactId,
-          iban,
-        ]);
-
-        // If original address_book.iban equals this iban, clear it
-        if (contact.iban === iban) {
-          run(
-            'UPDATE address_book SET iban = NULL WHERE id = ? AND profile_id = ?',
-            [contactId, profileId]
-          );
-        }
-
-        merged.push(existingByName.id);
-        continue;
-      }
-
-      // Check if IBAN is already assigned to a DIFFERENT contact (in contact_ibans)
-      const existingIban = queryOne<{ contact_id: number }>(
-        'SELECT contact_id FROM contact_ibans WHERE iban = ? AND contact_id != ?',
-        [iban, contactId]
-      );
-      if (existingIban) {
-        // IBAN exists on another contact - update transactions to point there
-        const existingContact = queryOne<DBAddressBookEntry>(
-          'SELECT * FROM address_book WHERE id = ? AND profile_id = ?',
-          [existingIban.contact_id, profileId]
-        );
-        if (existingContact) {
-          run(
-            `UPDATE transactions SET merchant_name = ?, address_book_id = ? WHERE profile_id = ? AND opposing_account_iban = ?`,
-            [name, existingContact.id, profileId, iban]
-          );
-
-          // Remove from original contact
-          run('DELETE FROM contact_ibans WHERE contact_id = ? AND iban = ?', [
-            contactId,
-            iban,
-          ]);
-
-          if (contact.iban === iban) {
-            run(
-              'UPDATE address_book SET iban = NULL WHERE id = ? AND profile_id = ?',
-              [contactId, profileId]
-            );
-          }
-
-          merged.push(existingContact.id);
-          continue;
-        }
-      }
-
-      // Create new contact with this IBAN and name
-      // Set original_name to avoid UNIQUE(iban, profile_id, original_name) constraint violation
-      const result = run(
-        'INSERT INTO address_book (iban, name, description, notes, profile_id, original_name) VALUES (?, ?, NULL, NULL, ?, ?)',
-        [iban, name, profileId, name]
-      );
-      const newId = Number(result.lastInsertRowid);
-      created.push(newId);
-
-      // Add contact_iban entry (use INSERT OR REPLACE to handle any existing entries)
-      run(
-        'INSERT OR REPLACE INTO contact_ibans (contact_id, iban, is_primary) VALUES (?, ?, 1)',
-        [newId, iban]
-      );
-
-      // Update transactions to use new merchant_name and address_book_id
-      run(
-        `UPDATE transactions SET merchant_name = ?, address_book_id = ? WHERE profile_id = ? AND opposing_account_iban = ?`,
-        [name, newId, profileId, iban]
-      );
-
-      // Remove this IBAN from the original contact's contact_ibans
-      run('DELETE FROM contact_ibans WHERE contact_id = ? AND iban = ?', [
-        contactId,
-        iban,
-      ]);
-
-      // If original address_book.iban equals this iban, clear it
-      if (contact.iban === iban) {
-        run(
-          'UPDATE address_book SET iban = NULL WHERE id = ? AND profile_id = ?',
-          [contactId, profileId]
-        );
-      }
-    }
-
-    // If after removing IBANs the original contact has no IBANs left, delete it
-    const remaining = queryOne<{ count: number }>(
-      'SELECT COUNT(*) as count FROM contact_ibans WHERE contact_id = ?',
-      [contactId]
-    );
-    // Also check if address_book.iban is null
-    const origContact = queryOne<DBAddressBookEntry>(
-      'SELECT * FROM address_book WHERE id = ? AND profile_id = ?',
-      [contactId, profileId]
-    );
-    if (
-      (!remaining || remaining.count === 0) &&
-      (!origContact || !origContact.iban)
-    ) {
-      run('DELETE FROM address_book WHERE id = ? AND profile_id = ?', [
-        contactId,
-        profileId,
-      ]);
-    }
-
     res.json({
       success: true,
-      data: { created, merged, warnings, keptOnOriginal },
+      data: splitContact(profileId, contactId, mappings),
     });
   } catch (error) {
     console.error('Error splitting contact:', error);
