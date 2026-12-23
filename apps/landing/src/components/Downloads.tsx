@@ -11,22 +11,17 @@ import {
   Smartphone,
 } from 'lucide-react';
 
-// Injected at build time from root package.json
-declare const __APP_VERSION__: string;
-
 const Downloads = () => {
   const { t } = useLanguage();
   const downloadsRef = useRef<HTMLElement>(null);
   const pwa = usePWAInstall();
 
-  // Version from build-time injection (falls back for dev)
-  const version =
-    typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0';
+  const version = __DOWNLOAD_VERSION__;
   const appHref = `${import.meta.env.BASE_URL}app/`;
 
-  // Direct link to the latest release on GitHub
+  // Link to this exact release: "latest" changes before the website does
   const getDownloadLink = (filename: string) => {
-    return `https://github.com/houke/fluxby/releases/latest/download/${filename}`;
+    return `https://github.com/houke/fluxby/releases/download/v${version}/${filename}`;
   };
 
   // Get browser-specific PWA instructions
