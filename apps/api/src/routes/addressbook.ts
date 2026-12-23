@@ -950,10 +950,7 @@ router.post('/shared-ibans', (req, res) => {
         .json({ success: false, error: 'IBAN is required' });
     }
 
-    // Remove from address book if present
-    run('DELETE FROM address_book WHERE iban = ?', [iban]);
-
-    // Add to shared_ibans
+    // Existing contacts stay: they belong to one of the merchants
     run(
       'INSERT OR REPLACE INTO shared_ibans (iban, provider_name) VALUES (?, ?)',
       [iban, providerName || null]
@@ -1003,8 +1000,8 @@ router.delete('/shared-ibans/:iban', (req, res) => {
  *   post:
  *     summary: Detecteer en verwerk gedeelde IBANs
  *     description: >
- *       Vindt IBANs met meerdere namen, verwijdert ze uit het adresboek,
- *       en voegt ze toe aan de shared_ibans tabel
+ *       Vindt IBANs met meerdere namen en voegt ze toe aan de shared_ibans
+ *       tabel. Bestaande contacten blijven behouden.
  *     tags: [AddressBook]
  *     responses:
  *       200:
@@ -1039,19 +1036,9 @@ router.post('/detect-shared', (req, res) => {
       [profileId, profileId, profileId]
     );
 
-    let removedFromAddressBook = 0;
     let addedToShared = 0;
 
     for (const si of sharedIbans) {
-      // Remove from address book ONLY FOR THIS PROFILE
-      const deleteResult = run(
-        'DELETE FROM address_book WHERE iban = ? AND profile_id = ?',
-        [si.iban, profileId]
-      );
-      if (deleteResult.changes > 0) {
-        removedFromAddressBook++;
-      }
-
       // Add to shared_ibans (global)
       const insertResult = run(
         'INSERT OR IGNORE INTO shared_ibans (iban) VALUES (?)',
@@ -1106,7 +1093,7 @@ router.post('/detect-shared', (req, res) => {
       data: {
         detected: sharedIbans.length,
         unresolved: unresolvedCount,
-        removedFromAddressBook,
+        removedFromAddressBook: 0, // Contacts are kept; field stays for clients
         addedToShared,
       },
     });

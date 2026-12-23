@@ -80,22 +80,12 @@ function _getIbanNameCount(iban: string): number {
 }
 
 /**
- * Move an IBAN from address_book to shared_ibans
- */
-function moveToSharedIbans(iban: string): void {
-  // Remove from address book
-  run('DELETE FROM address_book WHERE iban = ?', [iban]);
-  // Add to shared_ibans (if not already there)
-  run('INSERT OR IGNORE INTO shared_ibans (iban) VALUES (?)', [iban]);
-}
-
-/**
  * Add IBAN to address book with cleaned name if not already present
  * Also excludes our own accounts and shared IBANs (payment processors)
  *
- * If an IBAN already exists in address_book but with a different name,
- * it means this is a shared IBAN (e.g., Adyen, Mollie) and should be
- * moved to the shared_ibans table instead.
+ * An IBAN with several names in the transactions is a shared IBAN (e.g., Adyen,
+ * Mollie) and is marked as such. Existing contacts are always kept: a different
+ * name can also mean that the user renamed the contact.
  *
  * If a contact with the same name already exists, the IBAN is merged
  * into the existing contact (added to contact_ibans junction table).
@@ -151,11 +141,11 @@ function batchAddContacts(
   );
 
   // 4. Get all existing address_book entries for these IBANs (legacy)
-  const existingLegacyEntries = new Map<string, string>(
-    query<{ iban: string; name: string }>(
-      `SELECT iban, name FROM address_book WHERE iban IN (${normalizedIbans.map(() => '?').join(',')}) AND profile_id = ?`,
+  const existingEntries = new Set(
+    query<{ iban: string }>(
+      `SELECT iban FROM address_book WHERE iban IN (${normalizedIbans.map(() => '?').join(',')}) AND profile_id = ?`,
       [...normalizedIbans, profileId]
-    ).map((r) => [r.iban.toUpperCase(), r.name])
+    ).map((r) => r.iban.toUpperCase())
   );
 
   let addedCount = 0;
@@ -164,16 +154,8 @@ function batchAddContacts(
     const norm = iban.toUpperCase().trim();
     if (ownAccountIbans.has(norm)) continue;
     if (sharedIbans.has(norm)) continue;
-    if (existingLinks.has(norm)) continue;
 
     const cleanedName = applyCleanupRules(name, cleanupRules);
-
-    if (existingLegacyEntries.has(norm)) {
-      if (existingLegacyEntries.get(norm) !== cleanedName) {
-        moveToSharedIbans(norm);
-      }
-      continue;
-    }
 
     // Still need to check name count in transactions for shared IBAN detection
     // This is still a per-IBAN query but at least we've filtered out most obvious ones
@@ -189,6 +171,7 @@ function batchAddContacts(
       run('INSERT OR IGNORE INTO shared_ibans (iban) VALUES (?)', [norm]);
       continue;
     }
+    if (existingLinks.has(norm) || existingEntries.has(norm)) continue;
 
     // Match by name
     const existingContactByName = queryOne<{ id: number; iban: string }>(
@@ -568,6 +551,7 @@ router.post('/csv', upload.single('file'), async (req, res) => {
          AND ab.profile_id = ?
        )
        WHERE opposing_account_iban IN (SELECT iban FROM address_book WHERE profile_id = ?)
+         AND opposing_account_iban NOT IN (SELECT iban FROM shared_ibans)
          AND profile_id = ?
          AND address_book_id IS NULL
          AND import_hash IN (${categorizedTransactions
@@ -591,6 +575,7 @@ router.post('/csv', upload.single('file'), async (req, res) => {
          AND ab.profile_id = ?
        )
        WHERE opposing_account_iban IN (SELECT ci.iban FROM contact_ibans ci JOIN address_book ab ON ab.id = ci.contact_id WHERE ab.profile_id = ?)
+         AND opposing_account_iban NOT IN (SELECT iban FROM shared_ibans)
          AND profile_id = ?
          AND address_book_id IS NULL
          AND import_hash IN (${categorizedTransactions

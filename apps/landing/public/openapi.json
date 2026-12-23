@@ -610,7 +610,7 @@
     "/api/addressbook/detect-shared": {
       "post": {
         "summary": "Detecteer en verwerk gedeelde IBANs",
-        "description": "Vindt IBANs met meerdere namen, verwijdert ze uit het adresboek, en voegt ze toe aan de shared_ibans tabel\n",
+        "description": "Vindt IBANs met meerdere namen en voegt ze toe aan de shared_ibans tabel. Bestaande contacten blijven behouden.\n",
         "tags": ["AddressBook"],
         "responses": {
           "200": {
