@@ -535,7 +535,9 @@ export const AddressBookModals = React.memo<AddressBookModalsProps>(
                 <p>{t.addressBook.noContactSelected}</p>
               )}
               {splitNameWarning && (
-                <p className='text-sm text-amber-600'>{splitNameWarning}</p>
+                <p className='text-sm text-amber-700 dark:text-amber-400'>
+                  {splitNameWarning}
+                </p>
               )}
             </div>
             <DialogFooter>
