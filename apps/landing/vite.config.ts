@@ -20,6 +20,13 @@ const rootPackageJson = JSON.parse(
 );
 const appVersion = rootPackageJson.version;
 
+// The website goes live before the desktop apps of a new version are built, so
+// the deployment passes the version that is really published.
+const downloadVersion =
+  process.env.FLUXBY_DOWNLOAD_VERSION?.replace(/^v/, '') || appVersion;
+if (!/^\d+\.\d+\.\d+$/.test(downloadVersion))
+  throw new Error(`Invalid download version: ${downloadVersion}`);
+
 const base = process.env.VITE_BASE_URL
   ? process.env.VITE_BASE_URL.endsWith('/')
     ? process.env.VITE_BASE_URL
@@ -139,5 +146,6 @@ export default defineConfig({
   base, // Dynamic base path for deployment (GitHub Pages)
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
+    __DOWNLOAD_VERSION__: JSON.stringify(downloadVersion),
   },
 });

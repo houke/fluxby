@@ -1965,6 +1965,22 @@ export const nl: LandingTranslationKeys = {
     updatesPage: {
       intro:
         'Bekijk wat er nieuw is in Fluxby. Hier vind je alle updates en nieuwe features.',
+      v1171Date: '23 december 2026',
+      v1171Title: 'Release 1.17.1',
+      v1171Description:
+        'Analyse en transacties openen sneller, en de bedragen naast grafieken kloppen weer met de balken.',
+      v1171F1Title: 'Sneller met jaren aan transacties',
+      v1171F1Desc:
+        'Analyse en transacties openen sneller als je veel gegevens hebt. Het dashboard toont uitgaven per maand als je een periode langer dan een jaar kiest.',
+      v1171F2Title: 'Grafieken die kloppen',
+      v1171F2Desc:
+        'De bedragen naast de grafieken staan nu gelijk met de balken en lijnen, zonder dubbele bedragen.',
+      v1171F3Title: 'Gedeelde IBANs per winkel',
+      v1171F3Desc:
+        'Winkels die via dezelfde betaaldienst werken, hebben nu elk hun eigen prijsgeschiedenis. Verwijderde transacties tellen niet meer mee bij gedeelde IBANs.',
+      v1171F4Title: 'Downloads blijven werken',
+      v1171F4Desc:
+        'De downloadknoppen op de website blijven werken terwijl een nieuwe versie wordt gemaakt.',
       v1170Date: '22 december 2026',
       v1170Title: 'Release 1.17.0',
       v1170Description:

@@ -1,4 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { formatAxisAmount } from '@/lib/chart';
 import { Currency } from '@/components/ui/currency';
 import { ArrowUpRight } from 'lucide-react';
 import {
@@ -90,12 +91,10 @@ export function MonthlyIncomeChart({
                 minWidth={1}
               >
                 <AreaChart data={monthlyData}>
+                  {/* Keeps the amounts level with the bars above the labels */}
+                  <XAxis tick={false} axisLine={false} tickLine={false} />
                   <YAxis
-                    tickFormatter={(value) =>
-                      value >= 1000
-                        ? `€${(value / 1000).toFixed(0)}k`
-                        : `€${value}`
-                    }
+                    tickFormatter={formatAxisAmount}
                     tick={{
                       fill: 'hsl(var(--muted-foreground))',
                       fontSize: 11,

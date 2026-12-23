@@ -343,8 +343,8 @@ export const onboardingChapters: OnboardingChapter[] = [
           en: 'Daily expenses',
         },
         content: {
-          nl: 'Bekijk je uitgaven per dag. Handig om pieken in je uitgaven te identificeren.',
-          en: 'View your expenses per day. Useful for identifying spending peaks.',
+          nl: 'Bekijk je uitgaven per dag, of per maand bij meer dan een jaar. Handig om pieken in je uitgaven te identificeren.',
+          en: 'View your expenses per day, or per month for more than a year. Useful for identifying spending peaks.',
         },
         selector: '[data-onboarding="daily-expenses-chart"]',
         placement: 'right',

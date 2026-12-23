@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatAxisAmount } from '@/lib/chart';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Currency } from '@/components/ui/currency';
 import {
@@ -68,13 +69,13 @@ export function IncomeExpenseComparison({
                 minWidth={1}
               >
                 <BarChart data={monthlyData}>
+                  {/* Keeps the amounts level with the bars above the labels */}
+                  <XAxis tick={false} axisLine={false} tickLine={false} />
+                  {/* Same height as the legend of the chart itself */}
+                  <Legend height={24} content={() => null} />
                   <YAxis
                     width={50}
-                    tickFormatter={(value) =>
-                      value >= 1000
-                        ? `€${(value / 1000).toFixed(0)}k`
-                        : `€${Math.round(value)}`
-                    }
+                    tickFormatter={formatAxisAmount}
                     tick={{
                       fill: 'hsl(var(--muted-foreground))',
                       fontSize: 11,
@@ -202,7 +203,10 @@ export function IncomeExpenseComparison({
                       }}
                       cursor={{ fill: 'hsl(var(--muted)/0.3)' }}
                     />
-                    <Legend wrapperStyle={{ fontSize: isMobile ? 10 : 12 }} />
+                    <Legend
+                      height={24}
+                      wrapperStyle={{ fontSize: isMobile ? 10 : 12 }}
+                    />
                     <Bar
                       dataKey='income'
                       name={t.dashboard.income}

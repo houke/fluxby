@@ -192,3 +192,16 @@ jobs:
             --repo ${{ github.repository }} \
             --draft=false \
             --latest
+
+  # Step 5: Point the download buttons on the website to the new release.
+  # A release published with GITHUB_TOKEN does not start workflows by itself.
+  update-website:
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    needs: publish-release
+    steps:
+      - name: Deploy the website again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-pages.yml --repo ${{ github.repository }} --ref main

@@ -61,6 +61,15 @@ jobs:
       - name: Check localization and release note parsing
         run: npm run test:run -- tests/shared/localization.test.ts tests/web/release-notes-parser.test.ts
 
+      # A new version is merged before its desktop apps exist. Link to the
+      # release that is published now; the release workflow deploys again.
+      - name: Get published version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name)
+          echo "FLUXBY_DOWNLOAD_VERSION=$version" >> "$GITHUB_ENV"
+
       # Builds the packages and typechecks both apps. Lint runs in the PR check.
       - name: Build GitHub Pages site
         run: npm run build:pages

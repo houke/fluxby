@@ -4598,11 +4598,7 @@ export function createDataService(db: FinancialDatabase) {
       }>
     > {
       const pid = profileId();
-      if (!pid) {
-        // eslint-disable-next-line no-console
-        console.log('[SharedIBANs] No profile ID');
-        return [];
-      }
+      if (!pid) return [];
 
       // Find IBANs that have multiple different merchant names in transactions
       // that are not yet resolved (address_book_id IS NULL)
@@ -4615,6 +4611,7 @@ export function createDataService(db: FinancialDatabase) {
           AND opposing_account_iban != ''
           AND opposing_account_iban NOT IN (SELECT iban FROM accounts WHERE profile_id = ?)
           AND profile_id = ?
+          AND is_deleted = 0
           AND address_book_id IS NULL
         GROUP BY opposing_account_iban
         HAVING name_count > 1
@@ -4623,12 +4620,7 @@ export function createDataService(db: FinancialDatabase) {
         [pid, pid]
       )) as Array<{ iban: string; name_count: number }>;
 
-      // eslint-disable-next-line no-console
-      console.log(
-        '[SharedIBANs] Initial query found:',
-        sharedIbans.length,
-        'IBANs'
-      );
+      if (!sharedIbans.length) return [];
 
       // Get payment provider rules for pattern-based detection
       const providerRules = (await db.queryAsync(
@@ -4681,78 +4673,84 @@ export function createDataService(db: FinancialDatabase) {
         knownProviderName: string | null;
       }> = [];
 
+      // Read the details of all these IBANs at once instead of one by one.
+      const [resolvedRows, markedRows, merchantRows] = await Promise.all([
+        db.queryAsync<{ iban: string }>(
+          `SELECT iban FROM address_book
+           WHERE profile_id = ? AND is_deleted = 0
+           UNION
+           SELECT ci.iban FROM contact_ibans ci
+           JOIN address_book ab ON ab.id = ci.contact_id
+           WHERE ab.profile_id = ? AND ab.is_deleted = 0 AND ci.is_deleted = 0`,
+          [pid, pid]
+        ),
+        db.queryAsync<{ iban: string; provider_name: string | null }>(
+          'SELECT iban, provider_name FROM shared_ibans WHERE is_deleted = 0'
+        ),
+        db.queryAsync<{ iban: string; name: string; count: number }>(
+          `SELECT opposing_account_iban as iban, opposing_account_name as name,
+                  COUNT(*) as count
+           FROM transactions
+           WHERE opposing_account_iban IS NOT NULL
+             AND profile_id = ?
+             AND is_deleted = 0
+             AND address_book_id IS NULL
+           GROUP BY opposing_account_iban, opposing_account_name
+           ORDER BY count DESC`,
+          [pid]
+        ),
+      ]);
+      const resolvedIbans = new Set(resolvedRows.map(({ iban }) => iban));
+      const markedIbans = new Map(markedRows.map((row) => [row.iban, row]));
+      const merchantsByIban = new Map<
+        string,
+        Array<{ name: string; count: number }>
+      >();
+      for (const { iban, name, count } of merchantRows) {
+        const merchants = merchantsByIban.get(iban);
+        if (merchants) merchants.push({ name, count });
+        else merchantsByIban.set(iban, [{ name, count }]);
+      }
+
       for (const si of sharedIbans) {
-        try {
-          // Get address book entries for this IBAN (check both address_book.iban and contact_ibans)
-          const resolvedEntries = (await db.queryAsync(
-            `SELECT DISTINCT ab.name, ab.original_name
-             FROM address_book ab
-             LEFT JOIN contact_ibans ci ON ci.contact_id = ab.id AND ci.iban = ?
-             WHERE ab.profile_id = ? AND ab.is_deleted = 0
-               AND (ab.iban = ? OR ci.iban IS NOT NULL)`,
-            [si.iban, pid, si.iban]
-          )) as Array<{ name: string; original_name: string | null }>;
+        const markedShared = markedIbans.get(si.iban);
+        const merchants = merchantsByIban.get(si.iban) ?? [];
 
-          // Check if it's marked as shared
-          const markedShared = (await db.queryOneAsync(
-            'SELECT id, provider_name FROM shared_ibans WHERE iban = ? AND is_deleted = 0',
-            [si.iban]
-          )) as { id: string; provider_name: string } | null;
+        // Detect payment processor
+        const merchantNames = merchants.map((m) => m.name);
+        const detectedProviderName = detectProvider(si.iban, merchantNames);
 
-          // Get all merchants for this IBAN that are not yet resolved
-          const merchants = (await db.queryAsync(
-            `SELECT
-              opposing_account_name as name,
-              COUNT(*) as count
-            FROM transactions
-            WHERE opposing_account_iban = ?
-              AND profile_id = ?
-              AND address_book_id IS NULL
-            GROUP BY opposing_account_name
-            ORDER BY count DESC`,
-            [si.iban, pid]
-          )) as Array<{ name: string; count: number }>;
+        // This IBAN is considered 'shared' if it has ANY existing resolutions + remaining merchants
+        const isPartiallyResolved = resolvedIbans.has(si.iban);
 
-          // Detect payment processor
-          const merchantNames = merchants.map((m) => m.name);
-          const detectedProviderName = detectProvider(si.iban, merchantNames);
+        // Include if:
+        // 1. Multiple unresolved merchants, OR
+        // 2. Explicitly marked as shared (in shared_ibans table), OR
+        // 3. Has at least 1 unresolved merchant AND is partially resolved
+        const shouldInclude =
+          merchants.length > 1 ||
+          !!markedShared ||
+          (merchants.length >= 1 && isPartiallyResolved);
 
-          // This IBAN is considered 'shared' if it has ANY existing resolutions + remaining merchants
-          const isPartiallyResolved = resolvedEntries.length > 0;
-
-          // Include if:
-          // 1. Multiple unresolved merchants, OR
-          // 2. Explicitly marked as shared (in shared_ibans table), OR
-          // 3. Has at least 1 unresolved merchant AND is partially resolved
-          const shouldInclude =
-            merchants.length > 1 ||
-            !!markedShared ||
-            (merchants.length >= 1 && isPartiallyResolved);
-
-          if (shouldInclude && merchants.length > 0) {
-            result.push({
-              iban: si.iban,
-              merchantCount: merchants.length,
-              merchants: merchants.map((m) => ({
-                name: m.name,
-                transactionCount: m.count,
-              })),
-              inAddressBook: false,
-              addressBookId: null,
-              isMarkedShared: !!markedShared,
-              isPartiallyResolved,
-              providerName: markedShared?.provider_name || null,
-              isKnownProvider: !!detectedProviderName,
-              knownProviderName: detectedProviderName,
-            });
-          }
-        } catch (err) {
-          console.error('[SharedIBANs] Error processing IBAN:', si.iban, err);
+        if (shouldInclude && merchants.length > 0) {
+          result.push({
+            iban: si.iban,
+            merchantCount: merchants.length,
+            merchants: merchants.map((m) => ({
+              name: m.name,
+              transactionCount: m.count,
+            })),
+            inAddressBook: false,
+            addressBookId: null,
+            isMarkedShared: !!markedShared,
+            isPartiallyResolved,
+            providerName: markedShared?.provider_name || null,
+            isKnownProvider: !!detectedProviderName,
+            knownProviderName: detectedProviderName,
+          });
         }
       }
 
-      // eslint-disable-next-line no-console
-      console.log('[SharedIBANs] Returning', result.length, 'shared IBANs');
       return result;
     },
 
@@ -7450,6 +7448,7 @@ export function createDataService(db: FinancialDatabase) {
       // Get all transactions in the date range grouped by merchant/IBAN
       const rows = await db.queryAsync<{
         merchant_name: string | null;
+        merchant_key: string | null;
         opposing_account_iban: string | null;
         transaction_count: number;
         total_amount: number;
@@ -7458,6 +7457,7 @@ export function createDataService(db: FinancialDatabase) {
       }>(
         `SELECT
            COALESCE(merchant_name, opposing_account_name) as merchant_name,
+           LOWER(COALESCE(merchant_name, opposing_account_name)) as merchant_key,
            opposing_account_iban,
            COUNT(*) as transaction_count,
            SUM(amount) as total_amount,
@@ -7475,48 +7475,47 @@ export function createDataService(db: FinancialDatabase) {
         [pid, startDate, endDate, minTransactions]
       );
 
-      // For each recurring merchant, get the price history
-      // Aggregate transactions by date to handle multiple transactions on the same day
-      const result = [];
-      for (const row of rows) {
-        let priceHistory: { date: string; amount: number }[] = [];
-
-        if (row.opposing_account_iban) {
-          const txRows = await db.queryAsync<{ date: string; amount: number }>(
-            `SELECT date, SUM(amount) as amount FROM transactions
+      // One query for all price histories: a query per merchant took seconds
+      // with years of history. Several payments on one day are added up.
+      const days = rows.length
+        ? await db.queryAsync<{
+            merchant_key: string | null;
+            iban: string | null;
+            date: string;
+            amount: number;
+          }>(
+            `SELECT LOWER(COALESCE(merchant_name, opposing_account_name)) as merchant_key,
+                    opposing_account_iban as iban, date, SUM(amount) as amount
+             FROM transactions
              WHERE profile_id = ? AND is_deleted = 0
-               AND opposing_account_iban = ?
                AND date >= ? AND date <= ?
-             GROUP BY date
+             GROUP BY 1, 2, 3
              ORDER BY date ASC`,
-            [pid, row.opposing_account_iban, startDate, endDate]
-          );
-          priceHistory = txRows;
-        } else if (row.merchant_name) {
-          const txRows = await db.queryAsync<{ date: string; amount: number }>(
-            `SELECT date, SUM(amount) as amount FROM transactions
-             WHERE profile_id = ? AND is_deleted = 0
-               AND LOWER(COALESCE(merchant_name, opposing_account_name)) = LOWER(?)
-               AND date >= ? AND date <= ?
-             GROUP BY date
-             ORDER BY date ASC`,
-            [pid, row.merchant_name, startDate, endDate]
-          );
-          priceHistory = txRows;
-        }
-
-        result.push({
-          merchantName: row.merchant_name,
-          opposingIban: row.opposing_account_iban,
-          transactionCount: row.transaction_count,
-          totalAmount: row.total_amount,
-          avgAmount: row.avg_amount,
-          lastDate: row.last_date,
-          priceHistory,
-        });
+            [pid, startDate, endDate]
+          )
+        : [];
+      const historyKey = (merchant: string | null, iban: string | null) =>
+        JSON.stringify([merchant, iban]);
+      const histories = new Map<string, { date: string; amount: number }[]>();
+      for (const { merchant_key, iban, date, amount } of days) {
+        const key = historyKey(merchant_key, iban);
+        const history = histories.get(key);
+        if (history) history.push({ date, amount });
+        else histories.set(key, [{ date, amount }]);
       }
 
-      return result;
+      return rows.map((row) => ({
+        merchantName: row.merchant_name,
+        opposingIban: row.opposing_account_iban,
+        transactionCount: row.transaction_count,
+        totalAmount: row.total_amount,
+        avgAmount: row.avg_amount,
+        lastDate: row.last_date,
+        priceHistory:
+          histories.get(
+            historyKey(row.merchant_key, row.opposing_account_iban)
+          ) ?? [],
+      }));
     },
 
     /**

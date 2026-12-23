@@ -1,5 +1,5 @@
 import { formatDate } from '@/lib/utils';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Currency } from '@/components/ui/currency';
 import {
@@ -13,14 +13,10 @@ import {
 } from 'recharts';
 import { ArrowDownRight } from 'lucide-react';
 import type { TranslationKeys } from '@/lib/i18n/nl';
-
-interface DailyData {
-  date: string;
-  expenses: number;
-}
+import { formatAxisAmount, toExpenseBars, type ExpenseBar } from '@/lib/chart';
 
 interface DailyExpensesTimelineProps {
-  dailyData: DailyData[];
+  dailyData: ExpenseBar[];
   dailyScrollRef: React.RefObject<HTMLDivElement | null>;
   t: TranslationKeys;
   language: string;
@@ -34,11 +30,22 @@ export function DailyExpensesTimeline({
   dailyData,
   dailyScrollRef,
   t,
+  language,
   navigate,
   suggestedPeriod,
   isViewingSuggestedPeriod,
   handleJumpToPeriod,
 }: DailyExpensesTimelineProps) {
+  const { bars, perMonth } = useMemo(
+    () => toExpenseBars(dailyData),
+    [dailyData]
+  );
+  const formatMonth = (value: string, month: 'short' | 'long') =>
+    new Date(`${value}T00:00:00`).toLocaleDateString(
+      language === 'nl' ? 'nl-NL' : 'en-US',
+      { month, year: month === 'long' ? 'numeric' : '2-digit' }
+    );
+
   return (
     <Card
       className='overflow-hidden rounded-none border-x-0 shadow-none sm:rounded-2xl sm:border-x sm:shadow-sm'
@@ -46,7 +53,7 @@ export function DailyExpensesTimeline({
     >
       <CardHeader>
         <CardTitle className='text-base sm:text-lg'>
-          {t.dashboard.dailyExpenses}
+          {perMonth ? t.dashboard.monthlyExpenses : t.dashboard.dailyExpenses}
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -60,13 +67,11 @@ export function DailyExpensesTimeline({
                 minHeight={1}
                 minWidth={1}
               >
-                <BarChart data={dailyData} layout='horizontal'>
+                <BarChart data={bars} layout='horizontal'>
+                  {/* Keeps the amounts level with the bars above the labels */}
+                  <XAxis tick={false} axisLine={false} tickLine={false} />
                   <YAxis
-                    tickFormatter={(value) =>
-                      value >= 1000
-                        ? `€${(value / 1000).toFixed(1)}k`
-                        : `€${Math.round(value)}`
-                    }
+                    tickFormatter={formatAxisAmount}
                     tick={{
                       fill: 'hsl(var(--muted-foreground))',
                       fontSize: 11,
@@ -101,8 +106,8 @@ export function DailyExpensesTimeline({
               <div
                 style={{
                   width:
-                    dailyData.length > 15
-                      ? `${dailyData.length * 25}px`
+                    bars.length > 15
+                      ? `${bars.length * (perMonth ? 48 : 25)}px`
                       : '100%',
                   minWidth: '100%',
                   height: '100%',
@@ -114,7 +119,7 @@ export function DailyExpensesTimeline({
                   minHeight={1}
                   minWidth={1}
                 >
-                  <BarChart data={dailyData} barCategoryGap='15%'>
+                  <BarChart data={bars} barCategoryGap='15%'>
                     <CartesianGrid
                       strokeDasharray='3 3'
                       vertical={false}
@@ -123,6 +128,7 @@ export function DailyExpensesTimeline({
                     <XAxis
                       dataKey='date'
                       tickFormatter={(value) => {
+                        if (perMonth) return formatMonth(value, 'short');
                         const date = new Date(value);
                         return `${date.getDate()}`;
                       }}
@@ -154,7 +160,11 @@ export function DailyExpensesTimeline({
                         <Currency key='amount' amount={value as number} />,
                         t.dashboard.expenses,
                       ]}
-                      labelFormatter={(label) => formatDate(String(label))}
+                      labelFormatter={(label) =>
+                        perMonth
+                          ? formatMonth(String(label), 'long')
+                          : formatDate(String(label))
+                      }
                       contentStyle={{
                         backgroundColor: 'hsl(var(--card))',
                         border: '1px solid hsl(var(--border))',

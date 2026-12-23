@@ -1,4 +1,5 @@
 import { formatDate } from '@/lib/utils';
+import { formatAxisAmount } from '@/lib/chart';
 import { CashflowAnalysis } from '@/components/transaction-review/CashflowAnalysis';
 import { useQuery } from '@tanstack/react-query';
 import { useState, useRef, useEffect } from 'react';
@@ -322,12 +323,10 @@ export default function Analytics() {
                 <div className='h-full w-[50px] flex-shrink-0 border-r bg-card'>
                   <ResponsiveContainer width='100%' height='100%'>
                     <BarChart data={netSavings}>
+                      {/* Keeps the amounts level with the bars above the labels */}
+                      <XAxis tick={false} axisLine={false} tickLine={false} />
                       <YAxis
-                        tickFormatter={(value) =>
-                          value >= 1000 || value <= -1000
-                            ? `€${(value / 1000).toFixed(0)}k`
-                            : `€${Math.round(value)}`
-                        }
+                        tickFormatter={formatAxisAmount}
                         tick={{
                           fill: 'hsl(var(--muted-foreground))',
                           fontSize: 11,
@@ -501,10 +500,12 @@ export default function Analytics() {
                 <div className='h-full w-[50px] flex-shrink-0 border-r bg-card'>
                   <ResponsiveContainer width='100%' height='100%'>
                     <LineChart data={monthlyData}>
+                      {/* Keeps the amounts level with the bars above the labels */}
+                      <XAxis tick={false} axisLine={false} tickLine={false} />
+                      {/* Same height as the legend of the chart itself */}
+                      <Legend height={24} content={() => null} />
                       <YAxis
-                        tickFormatter={(value) =>
-                          `€${(value / 1000).toFixed(0)}k`
-                        }
+                        tickFormatter={formatAxisAmount}
                         tick={{
                           fill: 'hsl(var(--muted-foreground))',
                           fontSize: 11,
@@ -604,11 +605,11 @@ export default function Analytics() {
                               strokeOpacity={0.5}
                             />
                           ))}
-                        <Legend />
+                        <Legend height={24} />
                         <Line
                           type='monotone'
                           dataKey='income'
-                          name='Inkomsten'
+                          name={t.dashboard.income}
                           stroke='#10B981'
                           strokeWidth={2}
                           dot={{ fill: '#10B981', strokeWidth: 2 }}
@@ -616,7 +617,7 @@ export default function Analytics() {
                         <Line
                           type='monotone'
                           dataKey='expenses'
-                          name='Uitgaven'
+                          name={t.dashboard.expenses}
                           stroke='#F43F5E'
                           strokeWidth={2}
                           dot={{ fill: '#F43F5E', strokeWidth: 2 }}
