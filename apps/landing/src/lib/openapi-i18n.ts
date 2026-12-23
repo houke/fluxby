@@ -266,8 +266,8 @@ const englishFromDutch: Record<string, string> = {
   'Verwijder een transactie': 'Delete a transaction',
   'Vindt alle contacten met dezelfde naam (case-insensitive) en voegt ze samen. De eerste entry wordt de primaire, alle IBANs worden samengevoegd.\n':
     'Finds all contacts with the same name (case-insensitive) and merges them. The first entry becomes the primary contact, and all IBANs are merged.\n',
-  'Vindt IBANs met meerdere namen, verwijdert ze uit het adresboek, en voegt ze toe aan de shared_ibans tabel\n':
-    'Finds IBANs associated with multiple names, removes them from the address book, and adds them to the shared_ibans table.\n',
+  'Vindt IBANs met meerdere namen en voegt ze toe aan de shared_ibans tabel. Bestaande contacten blijven behouden.\n':
+    'Finds IBANs with several names and adds them to the shared_ibans table. Existing contacts are kept.\n',
   'Voeg een entry toe aan adresboek vanuit gedeelde IBAN en update transacties':
     'Add an address book entry from a shared IBAN and update transactions',
   'Voeg een IBAN toe aan een bestaand contact':
