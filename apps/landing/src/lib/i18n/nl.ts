@@ -1965,6 +1965,22 @@ export const nl: LandingTranslationKeys = {
     updatesPage: {
       intro:
         'Bekijk wat er nieuw is in Fluxby. Hier vind je alle updates en nieuwe features.',
+      v1172Date: '23 december 2026',
+      v1172Title: 'Release 1.17.2',
+      v1172Description:
+        'Winkels die samen één IBAN gebruiken, blijven nu uit elkaar, en een import verwijdert geen contacten meer.',
+      v1172F1Title: 'Gedeelde IBANs per winkel',
+      v1172F1Desc:
+        'Gebruiken meerdere winkels dezelfde IBAN, dan bepaalt de naam bij welk contact een transactie hoort. Fluxby onthoudt je keuze bij een volgende import en laat nieuwe namen aan jou over.',
+      v1172F2Title: 'Contacten blijven behouden',
+      v1172F2Desc:
+        'Een contact dat je een andere naam gaf, blijft bestaan na een import. Contacten die eerder zo verdwenen, komen waar mogelijk eenmalig terug.',
+      v1172F3Title: 'Veilig samenvoegen en splitsen',
+      v1172F3Desc:
+        'Alleen namen die op elkaar lijken, worden samen aangeboden. Bij samenvoegen en splitsen gaan de juiste transacties mee.',
+      v1172F4Title: 'Adresboek is direct bijgewerkt',
+      v1172F4Desc:
+        'Na een import zie je nieuwe contacten en namen meteen. Voorgestelde contacten en opnieuw zoeken naar gedeelde IBANs werken weer.',
       v1171Date: '23 december 2026',
       v1171Title: 'Release 1.17.1',
       v1171Description:

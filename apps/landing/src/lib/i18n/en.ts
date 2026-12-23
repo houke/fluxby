@@ -1901,6 +1901,22 @@ export const en: LandingTranslationKeys = {
     updatesPage: {
       intro:
         "See what's new in Fluxby. Here you'll find all updates and new features.",
+      v1172Date: 'December 23, 2026',
+      v1172Title: 'Release 1.17.2',
+      v1172Description:
+        'Shops that use the same IBAN now stay apart, and an import no longer deletes contacts.',
+      v1172F1Title: 'Shared IBANs per shop',
+      v1172F1Desc:
+        'When several shops use the same IBAN, the name decides which contact a transaction belongs to. Fluxby remembers your choice for later imports and leaves new names to you.',
+      v1172F2Title: 'Contacts are kept',
+      v1172F2Desc:
+        'A contact you renamed stays after an import. Contacts that disappeared this way before are brought back once where possible.',
+      v1172F3Title: 'Safe merging and splitting',
+      v1172F3Desc:
+        'Only names that look alike are offered together. Merging and splitting now move the right transactions.',
+      v1172F4Title: 'Address book updates right away',
+      v1172F4Desc:
+        'New contacts and names show up directly after an import. Suggested contacts and rescanning for shared IBANs work again.',
       v1171Date: 'December 23, 2026',
       v1171Title: 'Release 1.17.1',
       v1171Description:

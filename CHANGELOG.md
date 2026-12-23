@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.17.2
+
+**Release Date:** 2026-12-23
+
+### Bug Fixes
+
+- **web:** keep merchants on a shared IBAN apart
+
 ## v1.17.1
 
 **Release Date:** 2026-12-23
